@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <bool name="config_useDesktopStatusBar">true</bool>
+    <bool name="config_isDesktopForFalsingPurposes">true</bool>
+    <bool name="config_statusBarTapToExpandShade">true</bool>
+    <bool name="config_enableDesktopAudioUiCustomizations">true</bool>
+    <bool name="config_enableHideNotificationsShadeOnAllAppsKey">true</bool>
+    <bool name="config_use_large_screen_shade_header">true</bool>
+    <bool name="config_dualShadeEnabledByDefault">false</bool>
+    <bool name="config_use_split_notification_shade">true</bool>
+    <bool name="config_isFullWidthShade">false</bool>
+    <bool name="config_qsShowNightLightButtonNextToBrightnessSlider">true</bool>
+    <bool name="config_supportBlurredWallpaper">false</bool>
+</resources>

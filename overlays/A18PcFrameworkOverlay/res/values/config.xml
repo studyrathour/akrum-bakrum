@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <bool name="config_isDesktopModeSupported">true</bool>
+    <bool name="config_isDesktopModeDevOptionSupported">true</bool>
+    <bool name="config_canInternalDisplayHostDesktops">true</bool>
+    <bool name="config_showHomeBehindDesktop">true</bool>
+    <bool name="config_isLiveWallpaperSupportedInDesktopExperience">true</bool>
+    <bool name="config_desktopForceLauncherLandscape">true</bool>
+    <bool name="config_handleVolumeKeysInWindowManager">true</bool>
+    <bool name="config_showNavigationBar">true</bool>
+    <bool name="config_showGesturalNavigationHints">false</bool>
+    <bool name="config_battery_percentage_setting_available">true</bool>
+    <bool name="config_defaultBatteryPercentageSetting">true</bool>
+    <bool name="config_buttonTextAllCaps">false</bool>
+    <bool name="config_useRoundIcon">true</bool>
+    <integer name="config_navBarInteractionMode">0</integer>
+    <dimen name="status_bar_height_default">32dp</dimen>
+    <dimen name="desktop_view_default_header_height">40dp</dimen>
+</resources>

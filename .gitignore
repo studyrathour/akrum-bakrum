@@ -1,0 +1,14 @@
+*.iso
+*.iso.part*
+*.img
+*.img.new
+*.apk
+*.idsig
+*.jks
+*.keystore
+*.ppm
+work/
+downloads/
+out/
+__pycache__/
+*.pyc

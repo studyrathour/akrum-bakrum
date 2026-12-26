@@ -1,0 +1,37 @@
+# Experimental Android 18 Beta 2 x86_64 PC overlay
+on early-init
+    setprop persist.sys.disable_rescue true
+    setprop ro.adb.secure 0
+    setprop ro.audio.ihaladaptervendorextension_enabled false
+
+# Opt-in pure-C Mesa softpipe rasterizer (avoids llvmpipe JIT crashes on VMs/no-3D GPUs)
+on early-init && property:ro.boot.softpipe=1
+    export GALLIUM_DRIVER softpipe
+
+# Opt-in fast boot flags for virtual machines / slow software rendering
+on early-init && property:ro.boot.nobootanim=1
+    setprop debug.sf.nobootanimation 1
+    setprop service.sf.prime_shader_cache 0
+    setprop persist.sys.sf.disable_blurs 1
+    setprop ro.hw_timeout_multiplier 10
+    setprop debug.sf.prime_shader_cache.clipped_dimmed_image_layers 0
+    setprop debug.sf.prime_shader_cache.clipped_layers 0
+    setprop debug.sf.prime_shader_cache.edge_extension_shader 0
+    setprop debug.sf.prime_shader_cache.hole_punch 0
+    setprop debug.sf.prime_shader_cache.image_dimmed_layers 0
+    setprop debug.sf.prime_shader_cache.image_layers 0
+    setprop debug.sf.prime_shader_cache.pip_image_layers 0
+    setprop debug.sf.prime_shader_cache.shadow_layers 0
+    setprop debug.sf.prime_shader_cache.solid_dimmed_layers 0
+    setprop debug.sf.prime_shader_cache.solid_layers 0
+    setprop debug.sf.prime_shader_cache.transparent_image_dimmed_layers 0
+
+on early-init && property:ro.boot.nodexopt=1
+    setprop pm.dexopt.first-boot skip
+    setprop pm.dexopt.boot-after-ota skip
+    setprop pm.dexopt.boot-after-mainline-update skip
+
+# Only enable ADB over TCP 5555 when androidboot.pc.adb=1 is passed in GRUB
+on property:sys.boot_completed=1 && property:ro.boot.pc.adb=1
+    setprop persist.sys.usb.config adb
+    setprop service.adb.tcp.port 5555
