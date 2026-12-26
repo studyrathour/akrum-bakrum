@@ -1,0 +1,41 @@
+--- /home/antigravity/android18-pc/work/mnt/a18_prod/etc/build.prop	2026-12-15 18:53:20.000000000 +0000
++++ /home/antigravity/studyrathour/akrum-bakrum/configs/build_prop/product.build.prop	2026-12-26 16:21:42.159318634 +0000
+@@ -36,7 +36,7 @@
+ ro.build.version.known_codenames=Base,Base11,Cupcake,Donut,Eclair,Eclair01,EclairMr1,Froyo,Gingerbread,GingerbreadMr1,Honeycomb,HoneycombMr1,HoneycombMr2,IceCreamSandwich,IceCreamSandwichMr1,JellyBean,JellyBeanMr1,JellyBeanMr2,Kitkat,KitkatWatch,Lollipop,LollipopMr1,M,N,NMr1,O,OMr1,P,Q,R,S,Sv2,Tiramisu,UpsideDownCake,VanillaIceCream,Baklava,CANARY,CinnamonBun,DEV
+ ro.build.version.release=17
+ ro.build.version.release_or_codename=DEV
+-ro.build.version.release_or_preview_display=DEV
++ro.build.version.release_or_preview_display=18
+ ro.build.version.security_patch=2026-12-05
+ ro.build.version.base_os=
+ ro.build.version.min_supported_target_sdk=28
+@@ -94,8 +94,8 @@
+ ####################################
+ # from variable ADDITIONAL_PRODUCT_PROPERTIES
+ ####################################
+-ro.product.page_size=16384
+-ro.build.characteristics=emulator
++ro.product.page_size=4096
++ro.build.characteristics=desktop
+ ro.product.cpu.pagesize.max=16384
+ ro.dalvik.vm.enable_uffd_gc=true
+ ####################################
+@@ -110,8 +110,16 @@
+ ro.config.notification_sound=pixiedust.ogg
+ ro.com.android.dataroaming=true
+ ro.com.google.acsa=true
+-remote_provisioning.tee.rkp_only=1
+-remote_provisioning.strongbox.rkp_only=1
++#remote_provisioning.tee.rkp_only=1
++#remote_provisioning.strongbox.rkp_only=1
+ setupwizard.feature.deferred_setup_notification=false
+ setupwizard.feature.deferred_setup_suggestion=false
+ # end of file
++
++# Hybrid Android 18 PC desktop overrides
++persist.settings.large_screen_opt.enabled=true
++ro.surface_flinger.pacesetter_prefers_internal=true
++ro.surface_flinger.set_touch_timer_ms=0
++ro.audio.ihaladaptervendorextension_enabled=false
++ro.pm.ignore_32bit_abi_preference=true
++ro.sf.lcd_density=160

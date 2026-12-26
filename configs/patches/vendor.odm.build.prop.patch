@@ -1,0 +1,15 @@
+--- /home/antigravity/android18-pc/work/mnt/cap/system/vendor/odm/etc/build.prop	2026-12-25 04:33:15.000000000 +0000
++++ /home/antigravity/studyrathour/akrum-bakrum/configs/build_prop/vendor.odm.build.prop	2026-12-26 16:21:42.185194458 +0000
+@@ -7,9 +7,9 @@
+ ro.product.odm.manufacturer=Generic
+ ro.product.odm.model=PC
+ ro.product.odm.name=lineage_pc_x86_64
+-ro.odm.product.cpu.abilist=x86_64,x86
+-ro.odm.product.cpu.abilist32=x86
+-ro.odm.product.cpu.abilist64=x86_64
++ro.odm.product.cpu.abilist=x86_64,arm64-v8a
++ro.odm.product.cpu.abilist32=
++ro.odm.product.cpu.abilist64=x86_64,arm64-v8a
+ ro.odm.build.date=Fri Dec 25 00:29:10 -04 2026
+ ro.odm.build.date.utc=1798172950
+ ro.odm.build.fingerprint=LineageOS/lineage_pc_x86_64/pc_x86_64:17/CP2A.260605.016/202612242034:userdebug/test-keys

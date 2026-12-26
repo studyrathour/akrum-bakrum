@@ -1,0 +1,7 @@
+--- /home/antigravity/android18-pc/work/mnt/cap/system/vendor/etc/init/lights-pc.rc	2026-12-05 10:18:06.000000000 +0000
++++ /home/antigravity/studyrathour/akrum-bakrum/configs/init/lights-pc.rc	2026-12-26 16:21:42.112950635 +0000
+@@ -4,3 +4,4 @@
+     user root
+     group system
+     shutdown critical
++    seclabel u:r:hal_light_default:s0

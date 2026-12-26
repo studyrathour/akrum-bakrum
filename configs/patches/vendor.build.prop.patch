@@ -1,0 +1,58 @@
+--- /home/antigravity/android18-pc/work/mnt/cap/system/vendor/build.prop	2026-12-25 04:33:15.000000000 +0000
++++ /home/antigravity/studyrathour/akrum-bakrum/configs/build_prop/vendor.build.prop	2026-12-26 16:21:42.172428773 +0000
+@@ -7,9 +7,9 @@
+ ro.product.vendor.manufacturer=Generic
+ ro.product.vendor.model=PC
+ ro.product.vendor.name=lineage_pc_x86_64
+-ro.vendor.product.cpu.abilist=x86_64,x86
+-ro.vendor.product.cpu.abilist32=x86
+-ro.vendor.product.cpu.abilist64=x86_64
++ro.vendor.product.cpu.abilist=x86_64,arm64-v8a
++ro.vendor.product.cpu.abilist32=
++ro.vendor.product.cpu.abilist64=x86_64,arm64-v8a
+ ro.vendor.build.date=Fri Dec 25 00:29:10 -04 2026
+ ro.vendor.build.date.utc=1798172950
+ ro.vendor.build.fingerprint=LineageOS/lineage_pc_x86_64/pc_x86_64:17/CP2A.260605.016/202612242034:userdebug/test-keys
+@@ -30,12 +30,12 @@
+ ####################################
+ ro.bionic.arch=x86_64
+ ro.bionic.cpu_variant=
+-ro.bionic.2nd_arch=x86
++ro.bionic.2nd_arch=
+ ro.bionic.2nd_cpu_variant=
+ dalvik.vm.isa.x86_64.variant=x86_64
+ dalvik.vm.isa.x86_64.features=default
+-dalvik.vm.isa.x86.variant=x86_64
+-dalvik.vm.isa.x86.features=default
++#dalvik.vm.isa.x86.variant=x86_64
++#dalvik.vm.isa.x86.features=default
+ ro.product.first_api_level=10000
+ ro.product.debugfs_restrictions.enabled=true
+ ro.board.api_level=202604
+@@ -50,7 +50,7 @@
+ ####################################
+ # from variable PRODUCT_VENDOR_PROPERTIES
+ ####################################
+-ro.zygote=zygote64_32
++ro.zygote=zygote64
+ ro.config.ringtone=Ring_Synth_04.ogg
+ # Removed by post_process_props.py because overridden by ro.config.notification_sound?=OnTheHunt.ogg
+ #ro.config.notification_sound?=pixiedust.ogg
+@@ -64,7 +64,7 @@
+ ro.recovery.usb.vid=18D1
+ ro.recovery.usb.adb.pid=D001
+ ro.recovery.usb.fastboot.pid=4EE0
+-# Removed by post_process_props.py because overridden by ro.zygote=zygote64_32
++# Removed by post_process_props.py because overridden by ro.zygote=zygote64
+ #ro.zygote?=zygote32
+ ro.hardware.egl=mesa
+ debug.mesa.nouveau.use.zink=false
+@@ -109,3 +109,8 @@
+ # from variable PRODUCT_PROPERTY_OVERRIDES
+ ####################################
+ # end of file
++
++# Hybrid Android 18 PC overrides
++ro.product.build.16k_page.enabled=false
++dalvik.vm.dex2oat64.enabled=true
++dalvik.vm.dex2oat-prefer-64bit=true

@@ -32,16 +32,23 @@ Expected SHA-256:
 
 ## What's Inside
 
+See **[USED_FILES_AND_LINKS.md](USED_FILES_AND_LINKS.md)** for the complete file-by-file inventory, SHA-256 checksums, and every upstream URL used in building this OS.
+
 - `scripts/build_hybrid.sh` — builds the hybrid Android 18 + CapivaOS EROFS rootfs image
 - `scripts/build_iso.sh` — masters the hybrid BIOS+UEFI bootable ISO with `xorriso` and GRUB menu (including `VM / Safe Graphics - softpipe` and ADB options)
 - `scripts/lpunpack_py.py` — Python Android dynamic super partition unpacker
 - `scripts/patch_initrc.py` — `init.rc` compatibility patcher
-- `src/bpf/a18pc_bpf_alias.c` — static `x86_64` BPF pin aliaser bridging CapivaOS kernel eBPF maps with Android 18 `com.google.android.tethering.apex`
+- `src/bpf/a18pc_bpf_alias.c` & `bin/a18pc-bpf-alias` — static `x86_64` BPF pin aliaser source and compiled binary bridging CapivaOS kernel eBPF maps with Android 18 `com.google.android.tethering.apex`
 - `overlays/A18PcFrameworkOverlay/` — native Android 18 static RRO overlay enabling desktop mode, internal display desktop hosting, `32dp` status bar, `40dp` window header, and **3-button desktop taskbar** (`config_navBarInteractionMode=0`)
 - `overlays/A18PcSystemUIOverlay/` — native Android 18 static RRO overlay enabling desktop status bar, tap-to-expand shade, split-shade Control Center, large-screen shade header, and disabling wallpaper blur
 - `overlays/build_overlays.sh` — compiles and signs both RRO APKs using `aapt2`, `zipalign`, and `apksigner`
-- `configs/init/init.a18pc.rc` — opt-in boot flags (`androidboot.softpipe=1`, `androidboot.nobootanim=1`, `androidboot.nodexopt=1`, `androidboot.pc.adb=1`)
+- `configs/init/` — `init.a18pc.rc` plus modified `netbpfload.rc`, `surfaceflinger.rc`, `hw/init.rc`, `hw/init.pc.rc`, `lights-pc.rc`, and `pc-usb-modeswitch.rc`
+- `configs/build_prop/` — modified `system.build.prop`, `product.build.prop`, `vendor.build.prop`, and `vendor.odm.build.prop`
+- `configs/patches/` — unified diffs for all 10 modified init scripts and `build.prop` files against upstream sources
 - `configs/permissions/` — privileged permission allowlists for CapivaOS `PcTaskManager` (`org.lineageos.pctaskmanager`) and `PcInstaller` (`org.lineageos.pcinstaller`)
+- `prebuilt/overlays/` — compiled `A18PcFrameworkOverlay.apk` and `A18PcSystemUIOverlay.apk`
+- `prebuilt/apks/` — CapivaOS prebuilt `PcDesktopSettingsOverlay.apk`, `PcDesktopSettingsProviderOverlay.apk`, `PcTaskManager.apk`, `PcInstaller.apk`, and `PcWallpapers.apk`
+- `logs/` — key QEMU serial verification logs (`qemu_final.log`, `qemu_cc.log`, `qemu_ss.log`, `qemu_v2.log`)
 - `releases/android18-beta2-pc-x86_64.iso.sha256` — checksum of the published ISO
 
 ## Key Features Integrated

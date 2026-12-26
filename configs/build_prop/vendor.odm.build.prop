@@ -1,0 +1,28 @@
+####################################
+# from generate-common-build-props
+# These properties identify this partition image.
+####################################
+ro.product.odm.brand=LineageOS
+ro.product.odm.device=pc_x86_64
+ro.product.odm.manufacturer=Generic
+ro.product.odm.model=PC
+ro.product.odm.name=lineage_pc_x86_64
+ro.odm.product.cpu.abilist=x86_64,arm64-v8a
+ro.odm.product.cpu.abilist32=
+ro.odm.product.cpu.abilist64=x86_64,arm64-v8a
+ro.odm.build.date=Fri Dec 25 00:29:10 -04 2026
+ro.odm.build.date.utc=1798172950
+ro.odm.build.fingerprint=LineageOS/lineage_pc_x86_64/pc_x86_64:17/CP2A.260605.016/202612242034:userdebug/test-keys
+ro.odm.build.id=CP2A.260605.016
+ro.odm.build.uuid=eBAenR6C2XL8-kktRCyYNFRJOTMi6qhSVTm012EVuNY
+ro.odm.build.tags=test-keys
+ro.odm.build.type=userdebug
+ro.odm.build.version.incremental=202612242034
+ro.odm.build.version.release=17
+ro.odm.build.version.release_or_codename=17
+ro.odm.build.version.sdk=37
+ro.odm.build.version.sdk_full=37.0
+####################################
+# from variable PRODUCT_ODM_PROPERTIES
+####################################
+# end of file

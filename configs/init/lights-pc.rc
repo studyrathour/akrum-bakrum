@@ -1,0 +1,7 @@
+# Root: the backlight's brightness file belongs to root in sysfs.
+service vendor.light-pc /vendor/bin/hw/android.hardware.lights-service.pc
+    class hal
+    user root
+    group system
+    shutdown critical
+    seclabel u:r:hal_light_default:s0

@@ -1,0 +1,9 @@
+service surfaceflinger /system/bin/surfaceflinger
+    class core animation
+    user system
+    group graphics drmrpc readproc
+    capabilities SYS_NICE
+    setenv LP_NUM_THREADS 0
+    setenv LP_NATIVE_VECTOR_WIDTH 128
+    onrestart restart --only-if-running zygote
+    task_profiles HighPerformance

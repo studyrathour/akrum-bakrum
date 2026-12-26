@@ -1,0 +1,34 @@
+--- /home/antigravity/android18-pc/work/mnt/a18_sys/system/etc/init/hw/init.rc	2026-12-15 18:39:40.000000000 +0000
++++ /home/antigravity/studyrathour/akrum-bakrum/configs/init/hw/init.rc	2026-12-26 16:21:42.084133411 +0000
+@@ -60,6 +60,15 @@
+     # Read more in b/136247322
+     write /sys/module/dm_verity/parameters/prefetch_cluster 0
+ 
++    # Set up linker config subdirectories based on mount namespaces (required with pc-init)
++    mkdir /linkerconfig/bootstrap 0755
++    mkdir /linkerconfig/default 0755
++    write /linkerconfig/bootstrap/ld.config.txt \#
++    write /linkerconfig/default/ld.config.txt \#
++    chmod 644 /linkerconfig/bootstrap/ld.config.txt
++    chmod 644 /linkerconfig/default/ld.config.txt
++    mount none /linkerconfig/bootstrap /linkerconfig bind rec
++
+     start ueventd
+ 
+     # Mount tracefs (with GID=AID_READTRACEFS)
+@@ -74,9 +83,15 @@
+     # Run apexd-bootstrap so that APEXes that provide critical libraries
+     # become available. Note that this is executed as exec_start to ensure that
+     # the libraries are available to the processes started after this statement.
++    # Wait for ueventd to populate loop-control and device-mapper before apexd-bootstrap
++    wait /dev/loop-control 45
+     exec_start apexd-bootstrap
+     perform_apex_config
+ 
++    # Required by boringssl_self_test64_vendor (from CapivaOS init.rc)
++    mkdir /dev/boringssl 0755 root root
++    mkdir /dev/boringssl/selftest 0755 root root
++
+     # create sys dirctory
+     mkdir /dev/sys 0755 system system
+     mkdir /dev/sys/fs 0755 system system

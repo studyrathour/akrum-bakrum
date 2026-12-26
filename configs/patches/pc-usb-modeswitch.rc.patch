@@ -1,0 +1,7 @@
+--- /home/antigravity/android18-pc/work/mnt/cap/system/vendor/etc/init/pc-usb-modeswitch.rc	2026-12-18 19:14:49.000000000 +0000
++++ /home/antigravity/studyrathour/akrum-bakrum/configs/init/pc-usb-modeswitch.rc	2026-12-26 16:21:42.131357658 +0000
+@@ -4,3 +4,4 @@
+     class late_start
+     user root
+     group root
++    seclabel u:r:su:s0

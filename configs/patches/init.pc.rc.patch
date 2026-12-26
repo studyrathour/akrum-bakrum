@@ -1,0 +1,183 @@
+--- /home/antigravity/android18-pc/work/mnt/cap/system/vendor/etc/init/hw/init.pc.rc	2026-12-25 01:44:43.000000000 +0000
++++ /home/antigravity/studyrathour/akrum-bakrum/configs/init/hw/init.pc.rc	2026-12-26 16:21:42.098750275 +0000
+@@ -18,39 +18,39 @@
+ 
+ on post-fs
+     # Modules no uevent asks for and unblocked radios before the framework starts (pc-drivers.sh).
+-    exec - root root -- /system/bin/sh /vendor/bin/pc-drivers.sh
++    exec u:r:su:s0 root root -- /system/bin/sh /vendor/bin/pc-drivers.sh
+     # The laptop's airplane mode, Wi-Fi and Bluetooth keys go to Android, before anyone can press them (pc-radio-keys).
+     start pc-radio-keys
+     # The discrete GPU of a hybrid laptop off or suspended when it drives nothing, before the composer opens the cards
+     # (pc-gpu-power.sh; a MacBook with gmux waits for its GPUs for up to 20 s).
+-    exec - root root -- /system/bin/sh /vendor/bin/pc-gpu-power.sh
++    exec u:r:su:s0 root root -- /system/bin/sh /vendor/bin/pc-gpu-power.sh
+     # The OpenGL ES version of that GPU, which apps get as reqGlEsVersion (pc-opengles.sh, #454). 3.2 when the probe
+     # gives none. Only here: ro.opengles.version is set once, so no build.prop may set it.
+-    exec - root root -- /system/bin/sh /vendor/bin/pc-opengles.sh
++    exec u:r:su:s0 root root -- /system/bin/sh /vendor/bin/pc-opengles.sh
+     setprop ro.opengles.version ${vendor.pc.opengles.version:-196610}
+     # Drivers that take seconds to probe, kept out of ueventd (pc-slow-modules.sh).
+-    exec_background - root root -- /system/bin/sh /vendor/bin/pc-slow-modules.sh
++    exec_background u:r:su:s0 root root -- /system/bin/sh /vendor/bin/pc-slow-modules.sh
+     # The analog sound card as card 0 and its levels up, once the codecs answer (pc-audio.sh).
+-    exec_background - root root -- /system/bin/sh /vendor/bin/pc-audio.sh
++    exec_background u:r:su:s0 root root -- /system/bin/sh /vendor/bin/pc-audio.sh
+     # Webcam orientation of the laptops with a portrait-native panel (pc-camera.sh), before the camera HAL.
+-    exec - root root -- /system/bin/sh /vendor/bin/pc-camera.sh
++    exec u:r:su:s0 root root -- /system/bin/sh /vendor/bin/pc-camera.sh
+     # The FaceTime HD camera of MacBooks, when Apple's firmware is already on this PC (pc-facetimehd.sh).
+-    exec_background - root root -- /system/bin/sh /vendor/bin/pc-facetimehd.sh
++    exec_background u:r:su:s0 root root -- /system/bin/sh /vendor/bin/pc-facetimehd.sh
+     # Bluetooth patches downloaded on an earlier boot, bound where the kernel looks (pc-bt-firmware.sh).
+-    exec_background - root root -- /system/bin/sh /vendor/bin/pc-bt-firmware.sh
++    exec_background u:r:su:s0 root root -- /system/bin/sh /vendor/bin/pc-bt-firmware.sh
+     # The Flex10A's touchscreen firmware, downloaded on an earlier boot (pc-touch-firmware.sh).
+-    exec_background - root root -- /system/bin/sh /vendor/bin/pc-touch-firmware.sh
++    exec_background u:r:su:s0 root root -- /system/bin/sh /vendor/bin/pc-touch-firmware.sh
+     # The ISH firmware of ChromeOS laptops, downloaded on an earlier boot (pc-ish-firmware.sh).
+-    exec_background - root root -- /system/bin/sh /vendor/bin/pc-ish-firmware.sh
++    exec_background u:r:su:s0 root root -- /system/bin/sh /vendor/bin/pc-ish-firmware.sh
+     # Firmware of Broadcom Wi-Fi cards b43 drives, downloaded on an earlier boot, bound where the kernel looks, then
+     # b43 itself, which ueventd does not load (pc-b43-firmware.sh).
+-    exec_background - root root -- /system/bin/sh /vendor/bin/pc-b43-firmware.sh
++    exec_background u:r:su:s0 root root -- /system/bin/sh /vendor/bin/pc-b43-firmware.sh
+ 
+ on fs
+     # pc-init (the initrd) mounted the system and /data before Android started; there is nothing left
+     # for fs_mgr to mount. pc-crypto.sh says whether /data is encrypted (new data is, data from before
+     # file-based encryption stays as it is) and vold's fscrypt setup follows ro.crypto.type=file.
+-    exec - root root -- /system/bin/sh /vendor/bin/pc-crypto.sh
++    exec u:r:su:s0 root root -- /system/bin/sh /vendor/bin/pc-crypto.sh
+     setprop ro.crypto.state ${vendor.pc.crypto.state:-unsupported}
+     setprop ro.crypto.type ${vendor.pc.crypto.type:-none}
+     # What mount_all queues on /data, encrypted or not: init.rc starts class main and late_start on it.
+@@ -74,24 +74,25 @@
+     rm /data/.pc-boot-attempts
+ 
+ on property:sys.boot_completed=1
+-    exec_background - root root -- /system/bin/sh /vendor/bin/pc-wakeup.sh
+-    exec_background - root root -- /system/bin/sh /vendor/bin/pc-tablet.sh
++    exec_background u:r:su:s0 root root -- /system/bin/sh /vendor/bin/pc-wakeup.sh
++    exec_background u:r:su:s0 root root -- /system/bin/sh /vendor/bin/pc-tablet.sh
+ 
+ # The sleep mode chosen with `setprop persist.vendor.pc.mem_sleep` applies at once (pc-wakeup.sh).
+ on property:sys.boot_completed=1 && property:persist.vendor.pc.mem_sleep=*
+-    exec_background - root root -- /system/bin/sh /vendor/bin/pc-wakeup.sh mem_sleep
++    exec_background u:r:su:s0 root root -- /system/bin/sh /vendor/bin/pc-wakeup.sh mem_sleep
+ 
+ # The sleep trace (#326), Diagnostics > Logs or `setprop persist.sys.pc.pm_trace true`: pc-wakeup.sh turns the
+ # kernel's pm_trace on or off and starts or stops pc_pm_trace_clock, which asks for the network time after each wake.
+ # The plain pc-wakeup.sh run above writes what a hang under the trace left in the RTC into the hung boot's logs.
+ on property:sys.boot_completed=1 && property:persist.sys.pc.pm_trace=*
+-    exec_background - root root -- /system/bin/sh /vendor/bin/pc-wakeup.sh pm_trace
++    exec_background u:r:su:s0 root root -- /system/bin/sh /vendor/bin/pc-wakeup.sh pm_trace
+ 
+ service pc_pm_trace_clock /system/bin/sh /vendor/bin/pc-wakeup.sh clock
+     user root
+     group root
+     disabled
+     oneshot
++    seclabel u:r:su:s0
+ 
+ on property:sys.boot_completed=1 && property:vendor.pc.guest=true
+     exec - system system -- /system/bin/svc power stayon true
+@@ -109,6 +110,7 @@
+     group root inet
+     oneshot
+     disabled
++    seclabel u:r:su:s0
+ 
+ # Bluetooth patches that are not ours to ship (Broadcom's license): the PC downloads the one its controller needs, once
+ # the system is up and the network is not metered (rootdir/pc-bt-firmware.sh).
+@@ -117,6 +119,7 @@
+     group root inet
+     oneshot
+     disabled
++    seclabel u:r:su:s0
+ 
+ on property:sys.boot_completed=1
+     start pc-bt-firmware
+@@ -131,6 +134,7 @@
+     group root inet
+     oneshot
+     disabled
++    seclabel u:r:su:s0
+ 
+ # The firmware of a ChromeOS laptop's Integrated Sensor Hub (#448, Dell Latitude 7410 Chromebook Enterprise): it comes with
+ # ChromeOS, not with linux-firmware, so the PC downloads the file its ISH asked for once the system is up and the network is
+@@ -140,6 +144,7 @@
+     group root inet
+     oneshot
+     disabled
++    seclabel u:r:su:s0
+ 
+ # Firmware for Broadcom Wi-Fi cards b43 drives (#367, such as the BCM43222): Broadcom's license does not let it be shipped,
+ # so the PC downloads Broadcom's driver and cuts the firmware out of it, as Debian's firmware-b43-installer does, once
+@@ -149,6 +154,7 @@
+     group root inet
+     oneshot
+     disabled
++    seclabel u:r:su:s0
+ 
+ # Wi-Fi without a vendor HAL: the framework starts the supplicant and adds wlan0 through its HAL, with
+ # /data/vendor/wifi/wpa/wpa_supplicant.conf made from our template (wifi/wpa_supplicant.conf). The
+@@ -169,6 +175,7 @@
+     user root
+     group root
+     disabled
++    seclabel u:r:su:s0
+ 
+ on property:sys.boot_completed=1
+     start pc-radios
+@@ -180,6 +187,7 @@
+     user root
+     group root input
+     disabled
++    seclabel u:r:su:s0
+ 
+ # The OLED panel of the Samsung Galaxy Book 12 takes its brightness through DisplayPort AUX writes; other PCs
+ # leave the script at once (lights/pc-oled.sh).
+@@ -198,12 +206,12 @@
+     mkdir /data/vendor/wifi/wpa/sockets 0770 wifi wifi
+     # Which Play services the system had at the last boot (pc-google-services-data.sh).
+     mkdir /data/vendor/pc-addons 0700 root root
+-    exec - root root -- /system/bin/sh /vendor/bin/pc-bootlog.sh /metadata/pc-logs
++    exec u:r:su:s0 root root -- /system/bin/sh /vendor/bin/pc-bootlog.sh /metadata/pc-logs
+     start pc_bootlog
+     start pc_medialog
+     # The Clock never starts on the other clock's database when the google-apps add-on comes or goes (#409):
+     # after init.rc's init_user0 (every user's device-encrypted keys), before any app.
+-    exec - root root -- /system/bin/sh /vendor/bin/pc-clock-data.sh
++    exec u:r:su:s0 root root -- /system/bin/sh /vendor/bin/pc-clock-data.sh
+ 
+ # Logs of every boot in the install folder (metadata/pc-logs, readable from the PC's other system): all
+ # buffers, kernel included, from early on, so a boot that never reaches the screen is logged too. 4 MB a
+@@ -214,6 +222,7 @@
+     group root log
+     oneshot
+     disabled
++    seclabel u:r:su:s0
+ 
+ # The video decoders' own lines, apart (media.txt, 1 MB a file, 2 files a boot): an app that crashes over and
+ # over fills the 16 MB of logcat.txt in a couple of minutes, and a video that failed before that was lost (#450).
+@@ -222,6 +231,7 @@
+     group root log
+     oneshot
+     disabled
++    seclabel u:r:su:s0
+ 
+ # Debug (androidboot.pc.adb=1, the GRUB "adb over network" entry): adb on TCP 5555 from boot, for a PC
+ # without serial port. Set before AdbService starts, so it reads adb as on; the person still approves
+@@ -246,9 +256,9 @@
+ # The Play Store out of the headless system user on installs made before it was left out (#123,
+ # pc-headless-apps.sh).
+ on property:sys.boot_completed=1 && property:ro.fw.mu.headless_system_user=true
+-    exec_background - root root -- /system/bin/sh /vendor/bin/pc-headless-apps.sh
++    exec_background u:r:su:s0 root root -- /system/bin/sh /vendor/bin/pc-headless-apps.sh
+ 
+ # microG back clean at the first boot after the google-apps add-on went away: the data Google Play services, the
+ # Services Framework and the Play Store left is cleared for every user (pc-google-services-data.sh).
+ on property:sys.boot_completed=1
+-    exec_background - root root -- /system/bin/sh /vendor/bin/pc-google-services-data.sh
++    exec_background u:r:su:s0 root root -- /system/bin/sh /vendor/bin/pc-google-services-data.sh

@@ -1,0 +1,475 @@
+[    1.395387] virt/tdx: TDX not supported by the host platform
+[    2.319373] kvm_intel: VMX not supported by CPU 0
+[    7.061359] pc-init: looking for the install folder lineage
+pc-init: looking for the install folder lineage
+[    7.122278] EXT4-fs (sr0): VFS: Can't find ext4 filesystem
+[    7.144367] F2FS-fs (sr0): Can't find valid F2FS filesystem in 1th superblock
+[    7.146153] F2FS-fs (sr0): Can't find valid F2FS filesystem in 2th superblock
+[    7.170768] ntfs3(sr0): Primary boot signature is not NTFS.
+[    7.171624] ntfs3(sr0): try to read out of volume at offset 0xef865000
+[    7.180476] exFAT-fs (sr0): invalid fs_name
+[    7.180774] exFAT-fs (sr0): failed to read boot sector
+[    7.181321] exFAT-fs (sr0): failed to recognize exfat type
+[    7.189222] FAT-fs (sr0): invalid media value (0x90)
+[    7.225645] pc-init: install folder lineage on /dev/sr0
+pc-init: install folder lineage on /dev/sr0
+[    7.294127] /dev/sr1: Can't open blockdev
+[    7.338002] /dev/sr1: Can't open blockdev
+[    7.355708] pc-init: loop0: /mnt/src/lineage/system.img, direct I/O off, 512-byte blocks
+pc-init: loop0: /mnt/src/lineage/system.img, direct I/O off, 512-byte blocks
+[    7.362347] EXT4-fs (loop0): VFS: Can't find ext4 filesystem
+[    7.380329] pc-init: created /misc.img for the bootloader message
+pc-init: created /misc.img for the bootloader message
+[    7.413637] pc-init: boot logs: /mnt/src: Permission denied
+pc-init: boot logs: /mnt/src: Permission denied
+[    7.454956] /dev/sr1: Can't open blockdev
+[    7.494956] /dev/sr1: Can't open blockdev
+[    8.537220] /dev/sr1: Can't open blockdev
+[    8.581213] /dev/sr1: Can't open blockdev
+[    9.624165] /dev/sr1: Can't open blockdev
+[    9.665421] /dev/sr1: Can't open blockdev
+[    9.708549] pc-init: boot logs stay in RAM
+pc-init: boot logs stay in RAM
+[    9.738371] pc-init: loop1: /misc.img, direct I/O off, 512-byte blocks
+pc-init: loop1: /misc.img, direct I/O off, 512-byte blocks
+[    9.747164] pc-init: pc.ksu=0: starting without KernelSU
+pc-init: pc.ksu=0: starting without KernelSU
+[    9.748407] pc-init: system lineage/system.img (img), data  (tmpfs), metadata  (tmpfs), 0 add-ons; starting Android
+pc-init: system lineage/system.img (img), data  (tmpfs), metadata  (tmpfs), 0 add-ons; starting Android
+[    9.762276] pc-init: first start: the console shows that the system is being prepared
+pc-init: first start: the console shows that the system is being prepared
+[    9.782361] pc-init: /dev/block/pc-misc is /misc.img (7:1)
+pc-init: /dev/block/pc-misc is /misc.img (7:1)
+[   27.108627] init: /system/bin/secilc: linker: Warning: failed to find generated linker configuration from "/linkerconfig/ld.config.txt"
+[   27.110352] init: /system/bin/secilc: WARNING: linker: Warning: failed to find generated linker configuration from "/linkerconfig/ld.config.txt"
+[   31.565703] ueventd: LMP: DependencyGraph: Unable to find a module for platform:gpio_keys_polled in the .dep file, tried: platform:gpio_keys_polled
+[   31.742245] ueventd: LMP: DependencyGraph: Unable to find a module for regmap_i2c in the .dep file, tried: regmap_i2c
+[   31.961637] ueventd: LMP: DependencyGraph: Unable to find a module for vfio_iommu_spapr_tce in the .dep file, tried: vfio_iommu_spapr_tce
+[   32.693788] ueventd: LMP: DependencyGraph: Unable to find a module for pnp:dPNP0f13 in the .dep file, tried: pnp:dPNP0f13
+[   32.721505] ueventd: LMP: DependencyGraph: Unable to find a module for pnp:dPNP0501 in the .dep file, tried: pnp:dPNP0501
+[   32.767416] ueventd: LMP: DependencyGraph: Unable to find a module for pnp:dPNP0303 in the .dep file, tried: pnp:dPNP0303
+[   32.788400] ueventd: LMP: DependencyGraph: Unable to find a module for platform:kgdboc in the .dep file, tried: platform:kgdboc
+[   32.809465] ueventd: LMP: DependencyGraph: Unable to find a module for platform:vga-framebuffer in the .dep file, tried: platform:vga_framebuffer
+[   32.829960] ueventd: LMP: DependencyGraph: Unable to find a module for acpi:LNXPWRBN: in the .dep file, tried: acpi:LNXPWRBN:
+[   32.849253] ueventd: LMP: DependencyGraph: Unable to find a module for input:b0019v0000p0001e0000-e0,1,k74,8F,ramlsfw in the .dep file, tried: input:b0019v0000p0001e0000_e0,1,k74,8F,ramlsfw
+[   32.871900] ueventd: LMP: DependencyGraph: Unable to find a module for acpi:PNP0103: in the .dep file, tried: acpi:PNP0103:
+[   32.895507] ueventd: LMP: DependencyGraph: Unable to find a module for platform:serial8250 in the .dep file, tried: platform:serial8250
+[   32.915247] ueventd: LMP: DependencyGraph: Unable to find a module for platform:i8042 in the .dep file, tried: platform:i8042
+[   32.972342] ueventd: LMP: DependencyGraph: Unable to find a module for input:b0011v0001p0001eAB41-e0,1,4,11,14,k71,72,73,74,75,76,77,79,7A,7B,7C,7D,7E,7F,80,8C,8E,8F,9B,9C,9D,9E,9F,A3,A4,A5,A6,AC,AD,B7,B8,B9,BA,BB,BC,BD,BE,BF,C0,C1,C2,D9,E2,ram4,l0,1,2,sfw in the .dep file, tried: input:b0011v0001p0001eAB41_e0,1,4,11,14,k71,72,73,74,75,76,77,79,7A,7B,7C,7D,7E,7F,80,8C,8E,8F,9B,9C,9D,9E,9F,A3,A4,A5,A6,AC,AD,B7,B8,B9,BA,BB,BC,BD,BE,BF,C0,C1,C2,D9,E2,ram4,l0,1,2,sfw
+[   33.015169] ueventd: LMP: DependencyGraph: Unable to find a module for input:b0011v0002p0006e0000-e0,1,2,k110,111,112,113,114,r0,1,6,8,amlsfw in the .dep file, tried: input:b0011v0002p0006e0000_e0,1,2,k110,111,112,113,114,r0,1,6,8,amlsfw
+[   33.035096] ueventd: LMP: DependencyGraph: Unable to find a module for platform:pcspkr in the .dep file, tried: platform:pcspkr
+[   33.052240] ueventd: LMP: DependencyGraph: Unable to find a module for input:b0010v001Fp0001e0100-e0,12,kramls1,2,fw in the .dep file, tried: input:b0010v001Fp0001e0100_e0,12,kramls1,2,fw
+[   33.080278] ueventd: LMP: DependencyGraph: Unable to find a module for pci:v00008086d00007000sv00001AF4sd00001100bc06sc01i00 in the .dep file, tried: pci:v00008086d00007000sv00001AF4sd00001100bc06sc01i00
+[   33.097597] ueventd: LMP: DependencyGraph: Unable to find a module for acpi:PNP0B00: in the .dep file, tried: acpi:PNP0B00:
+[   33.115092] ueventd: LMP: DependencyGraph: Unable to find a module for platform:alarmtimer in the .dep file, tried: platform:alarmtimer
+[   33.153749] ueventd: LMP: DependencyGraph: Unable to find a module for pci:v00008086d00001237sv00001AF4sd00001100bc06sc00i00 in the .dep file, tried: pci:v00008086d00001237sv00001AF4sd00001100bc06sc00i00
+[   33.235455] ueventd: LMP: DependencyGraph: Unable to find a module for pci:v00001AF4d00001000sv00001AF4sd00000001bc02sc00i00 in the .dep file, tried: pci:v00001AF4d00001000sv00001AF4sd00000001bc02sc00i00
+[   33.341590] ueventd: LMP: DependencyGraph: Unable to find a module for scsi:t-0x05 in the .dep file, tried: scsi:t_0x05
+[   33.361334] ueventd: LMP: DependencyGraph: Unable to find a module for scsi:t-0x05 in the .dep file, tried: scsi:t_0x05
+[   33.391340] ueventd: LMP: DependencyGraph: Unable to find a module for pci:v00001AF4d00001050sv00001AF4sd00001100bc03sc00i00 in the .dep file, tried: pci:v00001AF4d00001050sv00001AF4sd00001100bc03sc00i00
+[   33.483468] ueventd: LMP: DependencyGraph: Unable to find a module for cpu:type:x86,ven0002fam0006mod0006:feature:,0000,0002,0003,0004,0005,0006,0007,0008,0009,000B,000C,000D,000E,000F,0010,0011,0013,0016,0017,0018,0019,001A,001B,001C,0020,0022,0023,0024,0025,0026,0027,0028,0029,002B,002C,002D,002E,002F,0030,0031,0034,0036,0037,0038,003A,003B,003D,003E,003F,006E,006F,0074,0075,0076,0079,0080,0081,0083,0089,008C,008D,0093,0094,0096,0097,0099,009A,009B,009C,009D,009E,009F,00C0,00C1,00C2,00C4,00C5,00C6,00C8,00ED,00F3,010F,0120,0123,0125,0127,0128,0129,012E,0132,0133,0134,0136,0137,0138,013D,0140,0142,0165,016C,018A,018B,018C,01A2,01A9,01C2,01E0,01F0,01FC,0202,0203,0204,0209,0210,0216,021F,0244,0282
+[   33.492556] ueventd:  in the .dep file, tried: cpu:type:x86,ven0002fam0006mod0006:feature:,0000,0002,0003,0004,0005,0006,0007,0008,0009,000B,000C,000D,000E,000F,0010,0011,0013,0016,0017,0018,0019,001A,001B,001C,0020,0022,0023,0024,0025,0026,0027,0028,0029,002B,002C,002D,002E,002F,0030,0031,0034,0036,0037,0038,003A,003B,003D,003E,003F,006E,006F,0074,0075,0076,0079,0080,0081,0083,0089,008C,008D,0093,0094,0096,0097,0099,009A,009B,009C,009D,009E,009F,00C0,00C1,00C2,00C4,00C5,00C6,00C8,00ED,00F3,010F,0120,0123,0125,0127,0128,0129,012E,0132,0133,0134,0136,0137,0138,013D,0140,0142,0165,016C,018A,018B,018C,01A2,01A9,01C2,01E0,01F0,01FC,0202,0203,0204,0209,0210,0216,021F,0244,0282
+[   33.498812] ueventd: 
+[   33.534466] ueventd: LMP: DependencyGraph: Unable to find a module for cpu:type:x86,ven0002fam0006mod0006:feature:,0000,0002,0003,0004,0005,0006,0007,0008,0009,000B,000C,000D,000E,000F,0010,0011,0013,0016,0017,0018,0019,001A,001B,001C,0020,0022,0023,0024,0025,0026,0027,0028,0029,002B,002C,002D,002E,002F,0030,0031,0034,0036,0037,0038,003A,003B,003D,003E,003F,006E,006F,0074,0075,0076,0079,0080,0081,0083,0089,008C,008D,0093,0094,0096,0097,0099,009A,009B,009C,009D,009E,009F,00C0,00C1,00C2,00C4,00C5,00C6,00C8,00ED,00F3,010F,0120,0123,0125,0127,0128,0129,012E,0132,0133,0134,0136,0137,0138,013D,0140,0142,0165,016C,018A,018B,018C,01A2,01A9,01C2,01E0,01F0,01FC,0202,0203,0204,0209,0210,0216,021F,0244,0282
+[   33.539245] ueventd:  in the .dep file, tried: cpu:type:x86,ven0002fam0006mod0006:feature:,0000,0002,0003,0004,0005,0006,0007,0008,0009,000B,000C,000D,000E,000F,0010,0011,0013,0016,0017,0018,0019,001A,001B,001C,0020,0022,0023,0024,0025,0026,0027,0028,0029,002B,002C,002D,002E,002F,0030,0031,0034,0036,0037,0038,003A,003B,003D,003E,003F,006E,006F,0074,0075,0076,0079,0080,0081,0083,0089,008C,008D,0093,0094,0096,0097,0099,009A,009B,009C,009D,009E,009F,00C0,00C1,00C2,00C4,00C5,00C6,00C8,00ED,00F3,010F,0120,0123,0125,0127,0128,0129,012E,0132,0133,0134,0136,0137,0138,013D,0140,0142,0165,016C,018A,018B,018C,01A2,01A9,01C2,01E0,01F0,01FC,0202,0203,0204,0209,0210,0216,021F,0244,0282
+[   33.545690] ueventd: 
+[   33.577681] ueventd: LMP: DependencyGraph: Unable to find a module for cpu:type:x86,ven0002fam0006mod0006:feature:,0000,0002,0003,0004,0005,0006,0007,0008,0009,000B,000C,000D,000E,000F,0010,0011,0013,0016,0017,0018,0019,001A,001B,001C,0020,0022,0023,0024,0025,0026,0027,0028,0029,002B,002C,002D,002E,002F,0030,0031,0034,0036,0037,0038,003A,003B,003D,003E,003F,006E,006F,0074,0075,0076,0079,0080,0081,0083,0089,008C,008D,0093,0094,0096,0097,0099,009A,009B,009C,009D,009E,009F,00C0,00C1,00C2,00C4,00C5,00C6,00C8,00ED,00F3,010F,0120,0123,0125,0127,0128,0129,012E,0132,0133,0134,0136,0137,0138,013D,0140,0142,0165,016C,018A,018B,018C,01A2,01A9,01C2,01E0,01F0,01FC,0202,0203,0204,0209,0210,0216,021F,0244,0282
+[   33.581084] ueventd:  in the .dep file, tried: cpu:type:x86,ven0002fam0006mod0006:feature:,0000,0002,0003,0004,0005,0006,0007,0008,0009,000B,000C,000D,000E,000F,0010,0011,0013,0016,0017,0018,0019,001A,001B,001C,0020,0022,0023,0024,0025,0026,0027,0028,0029,002B,002C,002D,002E,002F,0030,0031,0034,0036,0037,0038,003A,003B,003D,003E,003F,006E,006F,0074,0075,0076,0079,0080,0081,0083,0089,008C,008D,0093,0094,0096,0097,0099,009A,009B,009C,009D,009E,009F,00C0,00C1,00C2,00C4,00C5,00C6,00C8,00ED,00F3,010F,0120,0123,0125,0127,0128,0129,012E,0132,0133,0134,0136,0137,0138,013D,0140,0142,0165,016C,018A,018B,018C,01A2,01A9,01C2,01E0,01F0,01FC,0202,0203,0204,0209,0210,0216,021F,0244,0282
+[   33.587366] ueventd: 
+[   33.617165] ueventd: LMP: DependencyGraph: Unable to find a module for cpu:type:x86,ven0002fam0006mod0006:feature:,0000,0002,0003,0004,0005,0006,0007,0008,0009,000B,000C,000D,000E,000F,0010,0011,0013,0016,0017,0018,0019,001A,001B,001C,0020,0022,0023,0024,0025,0026,0027,0028,0029,002B,002C,002D,002E,002F,0030,0031,0034,0036,0037,0038,003A,003B,003D,003E,003F,006E,006F,0074,0075,0076,0079,0080,0081,0083,0089,008C,008D,0093,0094,0096,0097,0099,009A,009B,009C,009D,009E,009F,00C0,00C1,00C2,00C4,00C5,00C6,00C8,00ED,00F3,010F,0120,0123,0125,0127,0128,0129,012E,0132,0133,0134,0136,0137,0138,013D,0140,0142,0165,016C,018A,018B,018C,01A2,01A9,01C2,01E0,01F0,01FC,0202,0203,0204,0209,0210,0216,021F,0244,0282
+[   33.620887] ueventd:  in the .dep file, tried: cpu:type:x86,ven0002fam0006mod0006:feature:,0000,0002,0003,0004,0005,0006,0007,0008,0009,000B,000C,000D,000E,000F,0010,0011,0013,0016,0017,0018,0019,001A,001B,001C,0020,0022,0023,0024,0025,0026,0027,0028,0029,002B,002C,002D,002E,002F,0030,0031,0034,0036,0037,0038,003A,003B,003D,003E,003F,006E,006F,0074,0075,0076,0079,0080,0081,0083,0089,008C,008D,0093,0094,0096,0097,0099,009A,009B,009C,009D,009E,009F,00C0,00C1,00C2,00C4,00C5,00C6,00C8,00ED,00F3,010F,0120,0123,0125,0127,0128,0129,012E,0132,0133,0134,0136,0137,0138,013D,0140,0142,0165,016C,018A,018B,018C,01A2,01A9,01C2,01E0,01F0,01FC,0202,0203,0204,0209,0210,0216,021F,0244,0282
+[   33.624575] ueventd: 
+[   33.650387] ueventd: LMP: DependencyGraph: Unable to find a module for dmi:bvnSeaBIOS:bvr1.16.3-debian-1.16.3-2:bd04/01/2014:br0.0:svnQEMU:pnStandardPC(i440FX+PIIX,1996):pvrpc-i440fx-8.2:cvnQEMU:ct1:cvrpc-i440fx-8.2:sku:pfa: in the .dep file, tried: 2014:br0.0:svnQEMU:pnStandardPC(i440FX+PIIX,1996):pvrpc_i440fx_8.2:cvnQEMU:ct1:cvrpc_i440fx_8.2:sku:pfa:
+[   33.668282] ueventd: LMP: DependencyGraph: Unable to find a module for acpi:LNXSYSTM: in the .dep file, tried: acpi:LNXSYSTM:
+[   33.684688] ueventd: LMP: DependencyGraph: Unable to find a module for acpi:LNXSYBUS: in the .dep file, tried: acpi:LNXSYBUS:
+[   33.701098] ueventd: LMP: DependencyGraph: Unable to find a module for acpi:PNP0C0F: in the .dep file, tried: acpi:PNP0C0F:
+[   33.717992] ueventd: LMP: DependencyGraph: Unable to find a module for acpi:PNP0C0F: in the .dep file, tried: acpi:PNP0C0F:
+[   33.734295] ueventd: LMP: DependencyGraph: Unable to find a module for acpi:PNP0C0F: in the .dep file, tried: acpi:PNP0C0F:
+[   33.752494] ueventd: LMP: DependencyGraph: Unable to find a module for acpi:ACPI0010:PNP0A05: in the .dep file, tried: acpi:ACPI0010:PNP0A05:
+[   33.770162] ueventd: LMP: DependencyGraph: Unable to find a module for acpi:LNXCPU: in the .dep file, tried: acpi:LNXCPU:
+[   33.787113] ueventd: LMP: DependencyGraph: Unable to find a module for acpi:LNXCPU: in the .dep file, tried: acpi:LNXCPU:
+[   33.803147] ueventd: LMP: DependencyGraph: Unable to find a module for acpi:LNXCPU: in the .dep file, tried: acpi:LNXCPU:
+[   33.819315] ueventd: LMP: DependencyGraph: Unable to find a module for acpi:LNXCPU: in the .dep file, tried: acpi:LNXCPU:
+[   33.839391] ueventd: LMP: DependencyGraph: Unable to find a module for acpi:PNP0A03: in the .dep file, tried: acpi:PNP0A03:
+[   33.857674] ueventd: LMP: DependencyGraph: Unable to find a module for acpi:PNP0A06: in the .dep file, tried: acpi:PNP0A06:
+[   33.876749] ueventd: LMP: DependencyGraph: Unable to find a module for acpi:PNP0A06: in the .dep file, tried: acpi:PNP0A06:
+[   33.896058] ueventd: LMP: DependencyGraph: Unable to find a module for acpi:PNP0B00: in the .dep file, tried: acpi:PNP0B00:
+[   33.928845] ueventd: LMP: DependencyGraph: Unable to find a module for acpi:PNP0303: in the .dep file, tried: acpi:PNP0303:
+[   33.946310] ueventd: LMP: DependencyGraph: Unable to find a module for acpi:PNP0501: in the .dep file, tried: acpi:PNP0501:
+[   33.982468] ueventd: LMP: DependencyGraph: Unable to find a module for acpi:PNP0F13: in the .dep file, tried: acpi:PNP0F13:
+[   33.999261] ueventd: LMP: DependencyGraph: Unable to find a module for acpi:PNP0A06: in the .dep file, tried: acpi:PNP0A06:
+[   34.030778] ueventd: LMP: DependencyGraph: Unable to find a module for acpi:PNP0C0F: in the .dep file, tried: acpi:PNP0C0F:
+[   34.047543] ueventd: LMP: DependencyGraph: Unable to find a module for acpi:PNP0103: in the .dep file, tried: acpi:PNP0103:
+[   34.066254] ueventd: LMP: DependencyGraph: Unable to find a module for acpi:PNP0C0F: in the .dep file, tried: acpi:PNP0C0F:
+[   34.088671] ueventd: LMP: DependencyGraph: Unable to find a module for acpi:LNXPWRBN: in the .dep file, tried: acpi:LNXPWRBN:
+[   34.107719] ueventd: LMP: DependencyGraph: Unable to find a module for acpi:LNXSYBUS: in the .dep file, tried: acpi:LNXSYBUS:
+[   34.678705] ueventd: LoadWithAliases was unable to load platform:floppy, tried: platform:floppy
+[   34.698269] ueventd: LoadWithAliases was unable to load platform:floppy, tried: platform:floppy
+[   34.831557] ueventd: LoadWithAliases was unable to load platform:parport_pc, tried: platform:parport_pc
+[   34.850532] ueventd: LoadWithAliases was unable to load platform:parport_pc, tried: platform:parport_pc
+[   34.869410] ueventd: LoadWithAliases was unable to load platform:parport_pc, tried: platform:parport_pc
+[   34.886365] ueventd: LoadWithAliases was unable to load platform:parport_pc, tried: platform:parport_pc
+[   34.904164] ueventd: LoadWithAliases was unable to load platform:parport_pc, tried: platform:parport_pc
+[   34.921608] ueventd: LoadWithAliases was unable to load platform:parport_pc, tried: platform:parport_pc
+[   34.938777] ueventd: LoadWithAliases was unable to load platform:parport_pc, tried: platform:parport_pc
+[   34.958259] ueventd: LoadWithAliases was unable to load platform:parport_pc, tried: platform:parport_pc
+[   34.976443] ueventd: LoadWithAliases was unable to load platform:parport_pc, tried: platform:parport_pc
+[   35.016777] ueventd: LoadWithAliases was unable to load platform:vga-framebuffer, tried: platform:vga_framebuffer
+[   38.318777] init: Unable to set property 'ro.sf.lcd_density' from uid:0 gid:0 pid:176: Read-only property was already set
+[   40.231613] init: Unable to set property 'ro.adb.secure' from uid:0 gid:0 pid:176: Read-only property was already set
+[   40.239638] init: Unable to set property 'ro.audio.ihaladaptervendorextension_enabled' from uid:0 gid:0 pid:176: Read-only property was already set
+console:/ $ [   42.855820] cutils-trace: Error opening trace file: Permission denied (13)
+[   43.475483] selinux: SELinux:  setxattr failed: /cache:  Read-only file system
+[   44.618483] sysrq: Show Blocked State
+[   44.623432] sysrq: Show backtrace of all active CPUs
+[   87.840342] vold: Error getting bootctrl v1.0 service.
+[   88.448173] SELinux: avc:  denied  { add } for pid=472 uid=1000 name=android.hardware.security.sharedsecret.ISharedSecret/gatekeeper scontext=u:r:hal_gatekeeper_default:s0 tcontext=u:object_r:default_android_service:s0 tclass=service_manager permissive=1
+[   88.624251] incfs: IncFs_Features: failed to open features dir, assuming v1/none.: No such file or directory
+[   88.647099] SELinux: avc:  denied  { find } for pid=468 uid=1017 name=android.hardware.security.sharedsecret.ISharedSecret/gatekeeper scontext=u:r:keystore:s0 tcontext=u:object_r:default_android_service:s0 tclass=service_manager permissive=1
+[   88.649036] init: Control message: Could not find 'aidl/android.security.maintenance' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[   89.963527] init: Could not load single persistent property file, trying legacy directory: Unable to read persistent property file: open() failed: No such file or directory
+[   90.470683] logd: Cannot read /data/misc/logd/event-log-tags
+[   90.488347] logd: FrameworkListener: read() failed (Connection reset by peer)
+[  111.710367] NetBpfLoad: Unsupported kernel version (702000f).
+[  115.384744] BpfLoader-rs: Error when loading /system/etc/bpf/cputimeinstate/timeInState.bpf: No such process (os error 3)
+[  115.396346] BpfLoader-rs: Error when loading /system/etc/bpf/fuseMedia.bpf: Failed to read fuse prog type: No such file or directory (os error 2)
+[  115.575184] BpfLoader-rs: Error when loading /system/etc/bpf/dmabuf/dmabufIter.bpf: No such process (os error 3)
+[  115.591382] BpfLoader-rs: Error when loading /system/etc/bpf/bpf_system_stats/bpfMapIter.bpf: No such process (os error 3)
+[  115.690443] BpfLoader-rs: Error when loading /system/etc/bpf/cpucycleperuid/cyclePerUid.bpf: No such process (os error 3)
+[  115.717259] BpfLoader-rs: Error when loading /system/etc/bpf/wakeupsources/wakeupsourcesIter.bpf: No such process (os error 3)
+[  115.731426] BpfLoader-rs: Error when loading /system/etc/bpf/kernelstats/cmaAllocation.bpf: No such process (os error 3)
+[  115.741591] BpfLoader-rs: Error when loading /system/etc/bpf/kernelstats/compaction.bpf: No such process (os error 3)
+[  115.757127] BpfLoader-rs: Error when loading /system/etc/bpf/kernelstats/directReclaim.bpf: No such process (os error 3)
+[  115.769973] BpfLoader-rs: Error when loading /system/etc/bpf/kernelstats/dmabufStats.bpf: No such process (os error 3)
+[  115.791421] BpfLoader-rs: Error when loading /system/etc/bpf/kernelstats/kswapd.bpf: No such process (os error 3)
+[  115.804626] BpfLoader-rs: Error when loading /system/etc/bpf/kernelstats/suspendResume.bpf: No such process (os error 3)
+[  120.313422] healthd: Failed to lookup glob /sys/devices/platform/*gcdd/system_dev_stat: -3
+[  123.832417] init: failed to set task profiles
+[  125.036652] SELinux: avc:  denied  { add } for pid=616 uid=1047 name=android.hardware.camera.provider.ICameraProvider/external/0 scontext=u:r:hal_camera_default:s0 tcontext=u:object_r:default_android_service:s0 tclass=service_manager permissive=1
+[  125.647549] SELinux: avc:  denied  { add } for pid=642 uid=1013 name=android.hardware.drm.IDrmFactory/widevine scontext=u:r:hal_drm_widevine:s0 tcontext=u:object_r:default_android_service:s0 tclass=service_manager permissive=1
+[  134.443768] SELinux: avc:  denied  { find } for pid=681 uid=1047 name=android.hardware.camera.provider.ICameraProvider/external/0 scontext=u:r:cameraserver:s0 tcontext=u:object_r:default_android_service:s0 tclass=service_manager permissive=1
+[  136.287930] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  137.239706] SELinux: avc:  denied  { find } for pid=629 uid=1000 name=android.hardware.graphics.allocator.IAllocator/default scontext=u:r:hal_graphics_composer_default:s0 tcontext=u:object_r:hal_graphics_allocator_service:s0 tclass=service_manager permissive=1
+[  137.270388] SELinux: avc:  denied  { find } for pid=629 uid=1000 name=mapper/minigbm_gbm_mesa scontext=u:r:hal_graphics_composer_default:s0 tcontext=u:object_r:hal_graphics_mapper_service:s0 tclass=service_manager permissive=1
+[  137.292805] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  138.304084] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  139.312291] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  140.317674] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  141.326599] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  142.342708] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  143.356783] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  144.363406] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  145.375496] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  146.378927] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  147.384933] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  148.397510] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  149.406894] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  150.421132] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  151.437481] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  152.446011] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  153.454235] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  154.460195] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  155.469032] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  156.478009] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  157.483019] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  158.490438] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  159.504494] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  160.507551] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  161.514296] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  162.522141] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  163.527767] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  164.533582] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  165.540685] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  166.549111] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  167.556365] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  168.569214] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  169.572599] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  170.583018] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  171.597426] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  172.603674] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  173.621208] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  174.623617] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  175.638693] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  176.658532] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  177.672689] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  178.682476] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  179.702788] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  180.722498] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  181.724243] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  182.729650] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  183.735861] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  184.746514] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  185.751030] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  186.760219] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  187.771648] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  188.786260] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  189.789132] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  190.798536] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  191.806108] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  192.816670] init: Control message: Could not find 'aidl/activity' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  193.801716] init: Control message: Could not find 'aidl/sensor_privacy' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  194.813289] init: Control message: Could not find 'aidl/sensor_privacy' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  195.821290] init: Control message: Could not find 'aidl/sensor_privacy' for ctl.interface_start from pid: 342 (/system/bin/servicemanager)
+[  314.415043] audit: rate limit exceeded
+[  315.659020] audit: rate limit exceeded
+[  420.189438] audit: rate limit exceeded
+[  506.291359] audit: rate limit exceeded
+[  546.053443] audit: rate limit exceeded
+[  581.254627] audit: rate limit exceeded
+[  646.995362] audit: rate limit exceeded
+[  649.234222] audit: rate limit exceeded
+[  667.701403] audit: rate limit exceeded
+[  683.741689] audit: rate limit exceeded
+[  690.306903] audit: rate limit exceeded
+[  696.297664] audit: rate limit exceeded
+[  702.351972] audit: rate limit exceeded
+[  704.504050] audit: rate limit exceeded
+[  709.415333] audit: rate limit exceeded
+[  733.288943] SELinux: avc:  denied  { find } for pid=1334 uid=1000 name=vendor.google.wireless_charger.IWirelessCharger/default scontext=u:r:system_app:s0 tcontext=u:object_r:default_android_service:s0 tclass=service_manager permissive=1
+[  734.072111] audit: rate limit exceeded
+[  736.750277] audit: rate limit exceeded
+[  764.118032] audit: rate limit exceeded
+[  765.447493] audit: rate limit exceeded
+[  770.685556] audit: rate limit exceeded
+[  779.796617] SELinux: avc:  denied  { find } for pid=2814 uid=10225 name=android.hardware.drm.IDrmFactory/widevine scontext=u:r:rkpdapp:s0:c225,c256,c512,c768 tcontext=u:object_r:default_android_service:s0 tclass=service_manager permissive=1
+[  782.240892] audit: rate limit exceeded
+[  808.900339] audit: rate limit exceeded
+[  915.359569] audit: rate limit exceeded
+[  945.586636] audit: rate limit exceeded
+[  948.084352] audit: rate limit exceeded
+[ 1006.163380] audit: rate limit exceeded
+[ 1007.502276] audit: rate limit exceeded
+[ 1012.039406] audit: rate limit exceeded
+[ 1073.422846] audit: rate limit exceeded
+[ 1083.296033] audit: rate limit exceeded
+[ 1088.321347] SELinux: avc:  denied  { find } for pid=4787 uid=10160 name=com.android.server.desktop.power.IDesktopSettingHealthService/default scontext=u:r:priv_app:s0:c512,c768 tcontext=u:object_r:default_android_service:s0 tclass=service_manager permissive=1
+[ 1100.733419] audit: rate limit exceeded
+[ 1107.473055] audit: rate limit exceeded
+[ 1156.350280] audit: rate limit exceeded
+[ 1159.501429] audit: rate limit exceeded
+[ 1162.715649] audit: rate limit exceeded
+[ 1374.132910] audit: rate limit exceeded
+[ 1391.397440] audit: rate limit exceeded
+[ 1407.970889] audit: rate limit exceeded
+[ 1421.064216] audit: rate limit exceeded
+[ 1458.456632] audit: rate limit exceeded
+[ 1599.068844] audit: rate limit exceeded
+[ 1634.754445] audit: rate limit exceeded
+[ 1671.781084] audit: rate limit exceeded
+[ 1748.969132] audit: rate limit exceeded
+[ 1790.102248] audit: rate limit exceeded
+[ 1837.427177] audit: rate limit exceeded
+[ 1877.331931] audit: rate limit exceeded
+[ 1886.824526] audit: rate limit exceeded
+[ 1896.638765] audit: rate limit exceeded
+[ 1917.140571] audit: rate limit exceeded
+[ 1927.692858] audit: rate limit exceeded
+[ 1932.003054] audit: rate limit exceeded
+[ 1935.295075] audit: rate limit exceeded
+[ 1959.138975] audit: rate limit exceeded
+[ 1971.842445] audit: rate limit exceeded
+[ 1974.124466] audit: rate limit exceeded
+[ 1978.534327] audit: rate limit exceeded
+[ 1995.016071] audit: rate limit exceeded
+[ 2048.833484] audit: rate limit exceeded
+[ 2124.976488] audit: rate limit exceeded
+[ 2129.026046] audit: rate limit exceeded
+[ 2131.808945] audit: rate limit exceeded
+[ 2549.911951] audit: rate limit exceeded
+[ 2720.750474] audit: rate limit exceeded
+[ 2764.871150] audit: rate limit exceeded
+[ 2765.874858] audit: rate limit exceeded
+[ 2766.877930] audit: rate limit exceeded
+[ 2767.917014] audit: rate limit exceeded
+[ 2772.158392] audit: rate limit exceeded
+[ 2773.192980] audit: rate limit exceeded
+[ 2774.307570] audit: rate limit exceeded
+[ 2789.976982] audit: rate limit exceeded
+[ 2796.224245] audit: rate limit exceeded
+[ 2802.845349] audit: rate limit exceeded
+[ 2803.896611] audit: rate limit exceeded
+[ 2805.454360] audit: rate limit exceeded
+[ 2806.682854] audit: rate limit exceeded
+[ 2807.705391] audit: rate limit exceeded
+[ 2815.038562] audit: rate limit exceeded
+[ 2816.041102] audit: rate limit exceeded
+[ 2817.085376] audit: rate limit exceeded
+[ 2818.090343] audit: rate limit exceeded
+[ 2819.540208] audit: rate limit exceeded
+[ 2823.890030] audit: rate limit exceeded
+[ 2824.894101] audit: rate limit exceeded
+[ 2825.899880] audit: rate limit exceeded
+[ 2828.916474] audit: rate limit exceeded
+[ 2830.795899] audit: rate limit exceeded
+[ 2831.830449] audit: rate limit exceeded
+[ 2836.715043] audit: rate limit exceeded
+[ 2850.599819] audit: rate limit exceeded
+[ 2860.007749] audit: rate limit exceeded
+[ 2861.244164] audit: rate limit exceeded
+[ 2865.501634] audit: rate limit exceeded
+[ 2866.563341] audit: rate limit exceeded
+[ 2867.594925] audit: rate limit exceeded
+[ 2872.105768] audit: rate limit exceeded
+[ 2873.764910] audit: rate limit exceeded
+[ 2877.572765] audit: rate limit exceeded
+[ 2878.703273] audit: rate limit exceeded
+[ 2879.732449] audit: rate limit exceeded
+[ 2883.241821] audit: rate limit exceeded
+[ 2888.203438] audit: rate limit exceeded
+[ 2897.594446] audit: rate limit exceeded
+[ 2899.014987] audit: rate limit exceeded
+[ 2900.182037] audit: rate limit exceeded
+[ 2901.261230] audit: rate limit exceeded
+[ 2903.970231] audit: rate limit exceeded
+[ 2905.459315] audit: rate limit exceeded
+[ 2906.670373] audit: rate limit exceeded
+[ 2910.594504] audit: rate limit exceeded
+[ 2921.740968] audit: rate limit exceeded
+[ 2936.506970] audit: rate limit exceeded
+[ 2961.799665] audit: rate limit exceeded
+[ 2962.800077] audit: rate limit exceeded
+[ 2963.814951] audit: rate limit exceeded
+[ 2968.216370] audit: rate limit exceeded
+[ 2969.774545] audit: rate limit exceeded
+[ 2971.036720] audit: rate limit exceeded
+[ 2972.125086] audit: rate limit exceeded
+[ 2975.723628] audit: rate limit exceeded
+[ 2976.895977] audit: rate limit exceeded
+[ 2977.900283] audit: rate limit exceeded
+[ 2982.541998] audit: rate limit exceeded
+[ 2983.646933] audit: rate limit exceeded
+[ 2984.658462] audit: rate limit exceeded
+[ 2985.741787] audit: rate limit exceeded
+[ 2989.550398] audit: rate limit exceeded
+[ 2990.574142] audit: rate limit exceeded
+[ 2997.540521] audit: rate limit exceeded
+[ 2998.540217] audit: rate limit exceeded
+[ 2999.768402] audit: rate limit exceeded
+[ 3003.051605] audit: rate limit exceeded
+[ 3004.225055] audit: rate limit exceeded
+[ 3009.443871] audit: rate limit exceeded
+[ 3010.444801] audit: rate limit exceeded
+[ 3021.531109] audit: rate limit exceeded
+[ 3026.154904] audit: rate limit exceeded
+[ 3030.740090] audit: rate limit exceeded
+[ 3059.623256] audit: rate limit exceeded
+[ 3060.862179] audit: rate limit exceeded
+[ 3064.964217] audit: rate limit exceeded
+[ 3096.756932] audit: rate limit exceeded
+[ 3097.792174] audit: rate limit exceeded
+[ 3101.484841] audit: rate limit exceeded
+[ 3110.009249] audit: rate limit exceeded
+[ 3111.438820] audit: rate limit exceeded
+[ 3281.195946] audit: rate limit exceeded
+[ 3295.606041] audit: rate limit exceeded
+[ 3299.335568] audit: rate limit exceeded
+[ 3300.522823] audit: rate limit exceeded
+[ 3304.006883] audit: rate limit exceeded
+[ 3323.153104] audit: rate limit exceeded
+[ 3351.405315] audit: rate limit exceeded
+[ 3356.906026] audit: rate limit exceeded
+[ 3552.109797] audit: rate limit exceeded
+[ 3598.702134] audit: rate limit exceeded
+[ 3599.973878] audit: rate limit exceeded
+[ 3603.410595] audit: rate limit exceeded
+[ 3604.929372] audit: rate limit exceeded
+[ 3610.414395] audit: rate limit exceeded
+[ 3731.634823] audit: rate limit exceeded
+[ 3735.064254] audit: rate limit exceeded
+[ 3739.693155] audit: rate limit exceeded
+[ 3772.658392] audit: rate limit exceeded
+[ 3834.686489] audit: rate limit exceeded
+[ 3896.847179] audit: rate limit exceeded
+[ 3897.921991] audit: rate limit exceeded
+[ 3901.564982] audit: rate limit exceeded
+[ 3906.108517] audit: rate limit exceeded
+[ 4130.933826] audit: rate limit exceeded
+[ 4131.973010] audit: rate limit exceeded
+[ 4140.894939] audit: rate limit exceeded
+[ 4196.030546] audit: rate limit exceeded
+[ 4197.233689] audit: rate limit exceeded
+[ 4201.021233] audit: rate limit exceeded
+[ 4228.809896] audit: rate limit exceeded
+[ 4274.279020] audit: rate limit exceeded
+[ 4275.306282] audit: rate limit exceeded
+[ 4276.314500] audit: rate limit exceeded
+[ 4279.596114] audit: rate limit exceeded
+[ 4280.757347] audit: rate limit exceeded
+[ 4289.677225] audit: rate limit exceeded
+[ 4290.715795] audit: rate limit exceeded
+[ 4336.526586] audit: rate limit exceeded
+[ 4373.874080] audit: rate limit exceeded
+[ 4498.359144] audit: rate limit exceeded
+[ 4499.410593] audit: rate limit exceeded
+[ 4504.354448] audit: rate limit exceeded
+[ 4505.975825] audit: rate limit exceeded
+[ 4509.924437] audit: rate limit exceeded
+[ 4557.209878] audit: rate limit exceeded
+[ 4586.466577] audit: rate limit exceeded
+[ 4734.668356] audit: rate limit exceeded
+[ 4745.073869] audit: rate limit exceeded
+[ 4746.383629] audit: rate limit exceeded
+[ 4756.491916] audit: rate limit exceeded
+[ 4799.584824] audit: rate limit exceeded
+[ 4804.675004] audit: rate limit exceeded
+[ 5096.960203] audit: rate limit exceeded
+[ 5101.371340] audit: rate limit exceeded
+[ 5102.382514] audit: rate limit exceeded
+[ 5133.529535] audit: rate limit exceeded
+[ 5139.108502] audit: rate limit exceeded
+[ 5140.160494] audit: rate limit exceeded
+[ 5144.818042] audit: rate limit exceeded
+[ 5145.914721] audit: rate limit exceeded
+[ 5149.700712] audit: rate limit exceeded
+[ 5154.311074] audit: rate limit exceeded
+[ 5198.051947] audit: rate limit exceeded
+[ 5203.847576] audit: rate limit exceeded
+[ 5399.122499] audit: rate limit exceeded
+[ 5400.124613] audit: rate limit exceeded
+[ 5402.012510] audit: rate limit exceeded
+[ 5403.076979] audit: rate limit exceeded
+[ 5408.801229] audit: rate limit exceeded
+[ 5409.912441] audit: rate limit exceeded
+[ 5415.887880] audit: rate limit exceeded
+[ 5677.239665] audit: rate limit exceeded
+[ 5678.428398] audit: rate limit exceeded
+[ 5683.868598] audit: rate limit exceeded
+[ 5694.375171] audit: rate limit exceeded
+[ 5699.039480] audit: rate limit exceeded
+[ 5700.094041] audit: rate limit exceeded
+[ 5701.157564] audit: rate limit exceeded
+[ 5706.488211] audit: rate limit exceeded
+[ 5727.510005] audit: rate limit exceeded
+[ 5803.140750] audit: rate limit exceeded
+[ 5804.251850] audit: rate limit exceeded
+[ 6000.560483] audit: rate limit exceeded
+[ 6005.391488] audit: rate limit exceeded
+[ 6055.888119] audit: rate limit exceeded
+[ 6057.324843] audit: rate limit exceeded
+[ 6239.315896] audit: rate limit exceeded
+[ 6240.438527] audit: rate limit exceeded
+[ 6261.332172] audit: rate limit exceeded
+[ 6300.239285] audit: rate limit exceeded
+[ 6306.384490] audit: rate limit exceeded
+[ 6475.901595] audit: rate limit exceeded
+[ 6476.916596] audit: rate limit exceeded
+[ 6478.653697] audit: rate limit exceeded
+[ 6482.603080] audit: rate limit exceeded
+[ 6484.048860] audit: rate limit exceeded
+[ 6488.304225] audit: rate limit exceeded
+[ 6534.713901] audit: rate limit exceeded
+[ 6535.882400] audit: rate limit exceeded
+[ 6573.116371] audit: rate limit exceeded
+[ 6578.211995] audit: rate limit exceeded
+[ 6579.308111] audit: rate limit exceeded
+[ 6580.367732] audit: rate limit exceeded
+[ 6582.038334] audit: rate limit exceeded
+[ 6586.941557] audit: rate limit exceeded
+[ 6588.104106] audit: rate limit exceeded
+[ 6592.631124] audit: rate limit exceeded
+[ 6598.502541] audit: rate limit exceeded
+[ 6599.555604] audit: rate limit exceeded
+[ 6600.726295] audit: rate limit exceeded
+[ 6605.064893] audit: rate limit exceeded
+[ 6606.205365] audit: rate limit exceeded
+[ 6612.223028] audit: rate limit exceeded

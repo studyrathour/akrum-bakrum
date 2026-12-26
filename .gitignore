@@ -2,7 +2,6 @@
 *.iso.part*
 *.img
 *.img.new
-*.apk
 *.idsig
 *.jks
 *.keystore
@@ -12,3 +11,6 @@ downloads/
 out/
 __pycache__/
 *.pyc
+# Keep prebuilt APKs tracked under prebuilt/, ignore build scratch APKs elsewhere
+*.apk
+!prebuilt/**/*.apk

@@ -1,0 +1,10 @@
+--- /home/antigravity/android18-pc/work/mnt/a18_sys/system/etc/init/surfaceflinger.rc	2026-12-15 18:38:02.000000000 +0000
++++ /home/antigravity/studyrathour/akrum-bakrum/configs/init/surfaceflinger.rc	2026-12-26 16:21:42.069478292 +0000
+@@ -3,5 +3,7 @@
+     user system
+     group graphics drmrpc readproc
+     capabilities SYS_NICE
++    setenv LP_NUM_THREADS 0
++    setenv LP_NATIVE_VECTOR_WIDTH 128
+     onrestart restart --only-if-running zygote
+     task_profiles HighPerformance
