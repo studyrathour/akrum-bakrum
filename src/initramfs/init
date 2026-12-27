@@ -1,0 +1,138 @@
+#!/bin/busybox sh
+# Independent first-stage initramfs for Android 18 Beta 2 PC (akrum-bakrum).
+# Zero CapivaOS pc-init binary and zero capybara splash.
+
+export PATH=/bin:/sbin
+
+echo ""
+echo "=================================================="
+echo "  Android 18 Beta 2 PC (akrum-bakrum) - Initramfs"
+echo "=================================================="
+
+busybox mkdir -p /proc /sys /dev /dev/pts /run /mnt/src /mnt/newroot /lib/modules
+busybox mount -t devtmpfs devtmpfs /dev 2>/dev/null || busybox mdev -s
+busybox mount -t proc proc /proc
+busybox mount -t sysfs sysfs /sys
+busybox mount -t tmpfs tmpfs /run
+busybox mkdir -p /dev/pts /dev/block
+busybox mount -t devpts devpts /dev/pts 2>/dev/null || true
+
+# Defaults parsed from /proc/cmdline
+SRC_DIR="a18pc"
+SYS_IMG="system.img"
+ISO_FILE=""
+PERSIST="0"
+DEBUG_SHELL="0"
+
+for arg in $(busybox cat /proc/cmdline); do
+    case "$arg" in
+        a18pc.src=*) SRC_DIR="${arg#a18pc.src=}" ;;
+        a18pc.img=*) SYS_IMG="${arg#a18pc.img=}" ;;
+        iso-scan/filename=*) ISO_FILE="${arg#iso-scan/filename=}" ;;
+        a18pc.persist=1) PERSIST="1" ;;
+        a18pc.shell=1) DEBUG_SHELL="1" ;;
+    esac
+done
+
+# Load kernel modules if packaged into /lib/modules
+for mod in loop erofs overlay isofs ext4 vfat exfat ntfs3 sd_mod sr_mod ahci nvme \
+           virtio_pci virtio_blk virtio_scsi usb_storage uas xhci_hcd hid usbhid \
+           hid_multitouch i2c_hid i2c_hid_acpi; do
+    if [ -d /lib/modules ]; then
+        busybox modprobe "$mod" 2>/dev/null || true
+    fi
+done
+
+# Populate block device nodes if devtmpfs missed anything
+busybox mdev -s 2>/dev/null || true
+
+try_mount_dev() {
+    dev="$1"
+    [ -b "$dev" ] || return 1
+    for fs in iso9660 ext4 vfat exfat ntfs3; do
+        if busybox mount -t "$fs" -o ro "$dev" /mnt/src 2>/dev/null; then
+            if [ -n "$ISO_FILE" ] && [ -f "/mnt/src${ISO_FILE}" ]; then
+                busybox mkdir -p /mnt/iso_host
+                busybox mount --move /mnt/src /mnt/iso_host
+                if busybox mount -t iso9660 -o ro,loop "/mnt/iso_host${ISO_FILE}" /mnt/src 2>/dev/null; then
+                    if [ -f "/mnt/src/${SRC_DIR}/${SYS_IMG}" ]; then
+                        echo "[a18pc] Found ${SRC_DIR}/${SYS_IMG} inside loopback ISO ${ISO_FILE}"
+                        return 0
+                    fi
+                    busybox umount /mnt/src 2>/dev/null || true
+                fi
+                busybox mount --move /mnt/iso_host /mnt/src
+            fi
+            if [ -f "/mnt/src/${SRC_DIR}/${SYS_IMG}" ]; then
+                echo "[a18pc] Found ${SRC_DIR}/${SYS_IMG} on ${dev} (${fs})"
+                return 0
+            fi
+            busybox umount /mnt/src 2>/dev/null || true
+        fi
+    done
+    return 1
+}
+
+echo "[a18pc] Scanning for /${SRC_DIR}/${SYS_IMG}..."
+FOUND=0
+for attempt in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
+    busybox mdev -s 2>/dev/null || true
+    for dev in /dev/sr* /dev/vd* /dev/sd* /dev/nvme*n*p* /dev/nvme*n* /dev/mmcblk*p*; do
+        if try_mount_dev "$dev"; then
+            FOUND=1
+            break 2
+        fi
+    done
+    busybox sleep 1
+done
+
+if [ "$FOUND" != "1" ]; then
+    echo "[a18pc] ERROR: Could not locate /${SRC_DIR}/${SYS_IMG}!"
+    exec busybox sh
+fi
+
+if [ "$DEBUG_SHELL" = "1" ]; then
+    echo "[a18pc] Debug shell requested (exit to continue boot)"
+    busybox sh
+fi
+
+# Ensure loop0 device exists
+[ -b /dev/loop0 ] || busybox mknod -m 0660 /dev/loop0 b 7 0 2>/dev/null || true
+[ -b /dev/loop1 ] || busybox mknod -m 0660 /dev/loop1 b 7 1 2>/dev/null || true
+
+busybox losetup -r /dev/loop0 "/mnt/src/${SRC_DIR}/${SYS_IMG}"
+if ! busybox mount -t erofs -o ro /dev/loop0 /mnt/newroot 2>/dev/null; then
+    busybox mount -t ext4 -o ro /dev/loop0 /mnt/newroot
+fi
+echo "[a18pc] Mounted system image at /mnt/newroot"
+
+# Prepare /data and /metadata (tmpfs in live mode; optional persistent data.img)
+busybox mkdir -p /mnt/newroot/data /mnt/newroot/metadata /mnt/newroot/mnt /mnt/newroot/proc /mnt/newroot/sys /mnt/newroot/dev
+if [ "$PERSIST" = "1" ] && [ -f "/mnt/src/${SRC_DIR}/data.img" ]; then
+    busybox mount -o loop,rw "/mnt/src/${SRC_DIR}/data.img" /mnt/newroot/data 2>/dev/null || \
+        busybox mount -t tmpfs -o mode=0771,size=75% tmpfs /mnt/newroot/data
+else
+    busybox mount -t tmpfs -o mode=0771,size=75% tmpfs /mnt/newroot/data
+fi
+busybox mount -t tmpfs -o mode=0755,size=64M tmpfs /mnt/newroot/metadata
+
+# Provide a small sparse misc.img on loop1 for Android bootloader control message
+if busybox dd if=/dev/zero of=/run/misc.img bs=1M count=1 2>/dev/null; then
+    busybox losetup /dev/loop1 /run/misc.img 2>/dev/null || true
+fi
+
+# Ensure required Android /dev subdirs exist before moving /dev onto read-only EROFS root
+busybox mkdir -p /dev/block /dev/socket /dev/pts
+busybox chmod 0755 /dev/block /dev/socket /dev/pts
+busybox mkdir -p /mnt/newroot/debug_ramdisk /mnt/newroot/second_stage_resources /mnt/newroot/mnt
+busybox mount -t tmpfs -o mode=0755,uid=0,gid=0 tmpfs /mnt/newroot/debug_ramdisk 2>/dev/null || true
+busybox mount -t tmpfs -o mode=0755,uid=0,gid=0 tmpfs /mnt/newroot/second_stage_resources 2>/dev/null || true
+busybox mount -t tmpfs -o mode=0755,uid=0,gid=1000 tmpfs /mnt/newroot/mnt 2>/dev/null || true
+busybox mount --move /dev /mnt/newroot/dev
+busybox mount --move /proc /mnt/newroot/proc
+busybox mount --move /sys /mnt/newroot/sys
+busybox mount -t selinuxfs selinuxfs /mnt/newroot/sys/fs/selinux 2>/dev/null || true
+busybox mount --move /run /mnt/newroot/run 2>/dev/null || true
+
+echo "[a18pc] Switching root to Android /system/bin/init selinux_setup..."
+exec busybox switch_root /mnt/newroot /system/bin/init selinux_setup

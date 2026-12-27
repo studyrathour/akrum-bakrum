@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="org.a18pc.overlay.settingsprovider"
+    android:versionCode="37"
+    android:versionName="18">
+    <application android:hasCode="false" />
+    <uses-sdk android:minSdkVersion="36" android:targetSdkVersion="36" />
+    <overlay
+        android:targetPackage="com.android.providers.settings"
+        android:isStatic="true"
+        android:priority="500" />
+</manifest>

@@ -36,3 +36,6 @@ build_rro() {
 
 build_rro "A18PcFrameworkOverlay"
 build_rro "A18PcSystemUIOverlay"
+build_rro "A18PcLauncherOverlay"
+build_rro "A18PcSettingsOverlay"
+build_rro "A18PcSettingsProviderOverlay"

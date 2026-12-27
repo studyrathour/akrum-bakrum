@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">A18 PC Desktop Shell</string>
+    <string name="settings_title">Desktop UI &amp; Taskbar</string>
+    <string name="settings_summary">CapivaOS layouts, frosted Control Center &amp; Start menu</string>
+    <string name="accessibility_label">A18 PC Shell Shortcuts &amp; Navigation</string>
+    <string name="accessibility_description">Enables Win/Meta Start Menu shortcut, Win+A Control Center, Win+N Notifications, and taskbar Back/Home/Recents/Lock/Screenshot actions.</string>
+    <string name="notification_listener_label">A18 PC Notifications &amp; Media</string>
+    <string name="notification_channel_name">Desktop Shell</string>
+    <string name="notification_running">CapivaOS desktop shell active</string>
+</resources>

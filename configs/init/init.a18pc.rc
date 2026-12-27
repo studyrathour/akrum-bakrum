@@ -31,6 +31,22 @@ on early-init && property:ro.boot.nodexopt=1
     setprop pm.dexopt.boot-after-ota skip
     setprop pm.dexopt.boot-after-mainline-update skip
 
+# Enable freeform PC desktop windowing, touchpad tap-to-click/drag, and A18PcShell permissions on boot
+on property:sys.boot_completed=1
+    exec_background u:r:su:s0 root root -- /system/bin/settings put global enable_freeform_support 1
+    exec_background u:r:su:s0 root root -- /system/bin/settings put global enable_non_resizable_multi_window 1
+    exec_background u:r:su:s0 root root -- /system/bin/settings put global force_desktop_mode_on_external_displays 1
+    exec_background u:r:su:s0 root root -- /system/bin/settings put global override_desktop_mode_features 1
+    exec_background u:r:su:s0 root root -- /system/bin/settings put global force_resizable_activities 1
+    exec_background u:r:su:s0 root root -- /system/bin/settings put global development_settings_enabled 1
+    exec_background u:r:su:s0 root root -- /system/bin/settings put system touchpad_tap_to_click 1
+    exec_background u:r:su:s0 root root -- /system/bin/settings put system touchpad_tap_dragging 1
+    exec_background u:r:su:s0 root root -- /system/bin/appops set org.a18pc.shell SYSTEM_ALERT_WINDOW allow
+    exec_background u:r:su:s0 root root -- /system/bin/appops set org.a18pc.shell WRITE_SETTINGS allow
+    exec_background u:r:su:s0 root root -- /system/bin/appops set org.a18pc.shell GET_USAGE_STATS allow
+    exec_background u:r:su:s0 root root -- /system/bin/appops set org.a18pc.shell MANAGE_EXTERNAL_STORAGE allow
+    exec_background u:r:su:s0 root root -- /system/bin/sh -c "pm disable-user --user 0 com.google.android.apps.nexuslauncher; cmd package set-home-activity org.a18pc.shell/.DesktopHomeActivity; cmd notification allow_listener org.a18pc.shell/org.a18pc.shell.PcNotificationListenerService; settings put secure enabled_accessibility_services org.a18pc.shell/org.a18pc.shell.PcAccessibilityService; settings put secure accessibility_enabled 1; am start-foreground-service -n org.a18pc.shell/.PcOverlayService; am start -a android.intent.action.MAIN -c android.intent.category.HOME"
+
 # Only enable ADB over TCP 5555 when androidboot.pc.adb=1 is passed in GRUB
 on property:sys.boot_completed=1 && property:ro.boot.pc.adb=1
     setprop persist.sys.usb.config adb

@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Every display of a PC is a monitor: default display gets resolution, refresh rate, and size. -->
+    <bool name="config_defaultDisplayIsConnected">true</bool>
+    <!-- Hide "Swipe" in Settings -> Security -> Screen lock on desktop builds. -->
+    <bool name="config_hide_swipe_security_option">true</bool>
+</resources>

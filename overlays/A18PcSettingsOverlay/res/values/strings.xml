@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Rename "About phone" to "About PC" on Settings homepage and device info screen -->
+    <string name="about_settings">About PC</string>
+    <string name="about_settings_summary">Android 18 Beta 2 · Status, PC details &amp; legal info</string>
+</resources>

@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Runtime permissions granted by default for desktop UI system apps. -->
+<exceptions>
+    <exception package="com.android.systemui">
+        <permission name="android.permission.READ_CALENDAR" fixed="false" />
+    </exception>
+    <exception package="org.a18pc.shell">
+        <permission name="android.permission.POST_NOTIFICATIONS" fixed="false" />
+        <permission name="android.permission.BLUETOOTH_CONNECT" fixed="false" />
+        <permission name="android.permission.READ_MEDIA_IMAGES" fixed="false" />
+        <permission name="android.permission.READ_MEDIA_VIDEO" fixed="false" />
+        <permission name="android.permission.READ_MEDIA_AUDIO" fixed="false" />
+    </exception>
+</exceptions>

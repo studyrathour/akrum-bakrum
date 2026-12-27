@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Window header of freeform windows (42dp matching Golden Gate Android 18 UI). -->
+    <dimen name="desktop_view_default_header_height">42dp</dimen>
+    <dimen name="desktop_view_default_large_header_height">42dp</dimen>
+
+    <!-- Collapse stock SystemUI top status bar to 0dp so A18PcShell owns the exact
+         35dp translucent Standard top bar, 0dp Single Bar, or 36dp Dock menu bar
+         with zero ghost clock or duplicate strip. -->
+    <dimen name="status_bar_height_default">0dp</dimen>
+    <dimen name="status_bar_height_portrait">0dp</dimen>
+    <dimen name="status_bar_height_landscape">0dp</dimen>
+
+    <!-- Corner radii matching Golden Gate Android 18 UI tokens. -->
+    <dimen name="config_dialogCornerRadius">30dp</dimen>
+    <dimen name="config_bottomDialogCornerRadius">24dp</dimen>
+    <dimen name="config_buttonCornerRadius">20dp</dimen>
+    <dimen name="config_progressBarCornerRadius">1000dp</dimen>
+</resources>

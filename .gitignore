@@ -11,6 +11,9 @@ downloads/
 out/
 __pycache__/
 *.pyc
-# Keep prebuilt APKs tracked under prebuilt/, ignore build scratch APKs elsewhere
+# Keep prebuilt APKs and custom initramfs tracked under prebuilt/, ignore scratch elsewhere
 *.apk
 !prebuilt/**/*.apk
+!prebuilt/boot/a18pc-initrd.img
+.build/
+overlays/out/
