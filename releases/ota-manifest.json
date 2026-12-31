@@ -1,0 +1,9 @@
+{
+  "versionCode": 9,
+  "versionName": "VeeraOS v9 (Android 18 Beta 2)",
+  "channel": "beta",
+  "size": "4.1G",
+  "url": "https://sourceforge.net/projects/veeraos/files/Android%2018/android18-beta2-pc-x86_64.iso/download",
+  "sha256": "3087940ed3a50dd9b096fd73f9c52283c7db56c7712b9815895273e87d86f08a",
+  "notes": "Version-checked OTA & Add-ons engine, SourceForge OTA/Addons channels, and opt-in consent-gated Vercel Log Recorder push."
+}

@@ -2,8 +2,6 @@ package org.a18pc.shell;
 
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
-import android.content.pm.ResolveInfo;
 import android.graphics.Color;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
@@ -35,14 +33,15 @@ public final class UniversalSearchView extends LinearLayout {
     private final Runnable onClose;
     private final PcTheme theme;
     private final LinearLayout hitsBox;
+    private final EditText input;
     private final List<Hit> allHits = new ArrayList<>();
     private final List<Hit> curHits = new ArrayList<>();
 
-    public UniversalSearchView(Context ctx, Runnable onClose) {
+    public UniversalSearchView(Context ctx, AppCatalog catalog, Runnable onClose) {
         super(ctx);
         this.onClose = onClose;
         this.theme = PcTheme.of(ctx);
-        loadIndex(ctx);
+        loadIndex(ctx, catalog);
 
         setOrientation(VERTICAL);
         int pad = PcTheme.dp(ctx, 12);
@@ -60,7 +59,7 @@ public final class UniversalSearchView extends LinearLayout {
         lens.setImageDrawable(new PcIconDrawable(PcIconDrawable.SEARCH, theme.accent));
         row.addView(lens, new LayoutParams(PcTheme.dp(ctx, 22), PcTheme.dp(ctx, 22)));
 
-        EditText input = new EditText(ctx);
+        input = new EditText(ctx);
         input.setHint("Search apps, files, settings and the web");
         input.setHintTextColor(theme.dim);
         input.setTextColor(theme.ink);
@@ -112,6 +111,7 @@ public final class UniversalSearchView extends LinearLayout {
             return false;
         });
 
+        input.requestFocus();
         render("");
     }
 
@@ -193,18 +193,23 @@ public final class UniversalSearchView extends LinearLayout {
 
     private void openHit(Hit h) {
         onClose.run();
-        try { PcOverlayService.launchFreeform(getContext(), h.intent); }
-        catch (Throwable ignored) {}
+        PcOverlayService.launchApp(getContext(), h.intent);
     }
 
-    private void loadIndex(Context ctx) {
-        PackageManager pm = ctx.getPackageManager();
-        // Preferred Suggested items
-        Intent deskSet = new Intent(ctx, DesktopSettingsActivity.class);
-        deskSet.putExtra("page", "desktop");
-        addPkgHit(pm, "com.android.settings", "Settings", true);
-        addPkgHit(pm, "com.google.android.documentsui", "Files", true);
-        addPkgHit(pm, "com.android.chrome", "Chrome", true);
+    void updateApps(AppCatalog catalog) {
+        allHits.clear();
+        loadIndex(getContext(), catalog);
+        render(input.getText().toString());
+    }
+
+    private void loadIndex(Context ctx, AppCatalog catalog) {
+        Intent deskSet = new Intent(ctx, DesktopSettingsActivity.class).putExtra("page", "desktop");
+        for (AppCatalog.App app : catalog.apps) {
+            if (app.pkg.equals(ctx.getPackageName())) continue;
+            boolean suggested = app.pkg.equals("com.android.settings") || app.pkg.equals("com.google.android.documentsui")
+                    || app.pkg.equals("com.android.chrome");
+            allHits.add(new Hit(app.label, "App", app.newIcon(ctx), new Intent(app.intent), suggested));
+        }
         allHits.add(new Hit("Desktop & taskbar", "Settings",
                 new PcIconDrawable(PcIconDrawable.MONITOR, theme.accent), deskSet, true));
         Intent wallSet = new Intent(ctx, DesktopSettingsActivity.class);
@@ -218,29 +223,7 @@ public final class UniversalSearchView extends LinearLayout {
         allHits.add(new Hit("About PC", "Settings",
                 new PcIconDrawable(PcIconDrawable.SETTINGS, theme.accent), new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS), false));
 
-        Intent main = new Intent(Intent.ACTION_MAIN);
-        main.addCategory(Intent.CATEGORY_LAUNCHER);
-        List<ResolveInfo> ris = pm.queryIntentActivities(main, 0);
-        for (ResolveInfo ri : ris) {
-            if (ri.activityInfo == null) continue;
-            String pkg = ri.activityInfo.packageName;
-            if ("com.android.settings".equals(pkg) || "com.google.android.documentsui".equals(pkg)
-                    || "com.android.chrome".equals(pkg)) continue;
-            Intent li = pm.getLaunchIntentForPackage(pkg);
-            if (li != null) {
-                allHits.add(new Hit(ri.loadLabel(pm).toString(), "App", ri.loadIcon(pm), li, false));
-            }
-        }
         Collections.sort(allHits, (a, b) -> Boolean.compare(b.suggested, a.suggested));
-    }
-
-    private void addPkgHit(PackageManager pm, String pkg, String label, boolean suggested) {
-        try {
-            Intent li = pm.getLaunchIntentForPackage(pkg);
-            if (li != null) {
-                allHits.add(new Hit(label, "App", pm.getApplicationIcon(pkg), li, suggested));
-            }
-        } catch (Throwable ignored) {}
     }
 
     private static final class Hit {

@@ -9,10 +9,11 @@
     <bool name="config_isLiveWallpaperSupportedInDesktopExperience">true</bool>
     <bool name="config_desktopForceLauncherLandscape">true</bool>
 
-    <!-- Hide native system taskbar/navbar; A18PcShell renders the PC mode taskbar & nav buttons. -->
-    <bool name="config_showNavigationBar">false</bool>
-    <integer name="config_navBarInteractionMode">0</integer>
-    <bool name="config_showGesturalNavigationHints">false</bool>
+    <!-- Default to Android Gesture navigation (2) in both modes; 3-button (0) remains selectable.
+         Customized mode hides the stock navbar via dynamic A18PcCustomBarsFrameworkOverlay. -->
+    <bool name="config_showNavigationBar">true</bool>
+    <integer name="config_navBarInteractionMode">2</integer>
+    <bool name="config_showGesturalNavigationHints">true</bool>
 
     <!-- Look: no all-caps buttons, round icons, circular adaptive icon mask, light by default. -->
     <bool name="config_buttonTextAllCaps">false</bool>

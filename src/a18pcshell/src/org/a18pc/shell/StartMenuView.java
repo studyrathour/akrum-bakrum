@@ -2,11 +2,8 @@ package org.a18pc.shell;
 
 import android.content.Context;
 import android.content.Intent;
-import android.content.pm.PackageManager;
-import android.content.pm.ResolveInfo;
 import android.graphics.Bitmap;
 import android.graphics.Color;
-import android.graphics.drawable.BitmapDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
 import android.text.Editable;
@@ -64,7 +61,7 @@ public final class StartMenuView extends LinearLayout {
     private String openFolder = null;
     private String modernFilter = "All";
 
-    public StartMenuView(Context ctx, Host host) {
+    public StartMenuView(Context ctx, AppCatalog catalog, Host host) {
         super(ctx);
         this.host = host;
         this.theme = PcTheme.of(ctx);
@@ -72,7 +69,7 @@ public final class StartMenuView extends LinearLayout {
         this.startViewMode = PcConfig.getStartView(ctx);
 
         setOrientation(VERTICAL);
-        loadApps(ctx);
+        loadApps(catalog);
 
         if (style == PcConfig.LAUNCHER_CLASSIC) {
             buildClassicLaunchpad(ctx);
@@ -141,7 +138,7 @@ public final class StartMenuView extends LinearLayout {
                 openFolder = null;
                 PcConfig.setStartView(ctx, mode);
                 styleTabs(boxRefs, icRefs, tabRefs, icons, mode);
-                renderStartContent(searchBox.getText().toString());
+                post(() -> renderStartContent(searchBox != null ? searchBox.getText().toString() : ""));
             });
             switcher.addView(tab);
         }
@@ -336,6 +333,7 @@ public final class StartMenuView extends LinearLayout {
             }
             return false;
         });
+        searchBox.requestFocus();
         wrap.addView(searchBox, new LayoutParams(0, PcTheme.dp(ctx, 46), 1f));
         return wrap;
     }
@@ -383,12 +381,10 @@ public final class StartMenuView extends LinearLayout {
         foot.addView(footIcon(ctx, PcIconDrawable.POWER, () -> {
             PopupMenu pm = new PopupMenu(ctx, foot);
             pm.getMenu().add(0, 1, 0, "Lock desktop");
-            pm.getMenu().add(0, 2, 1, "Restart desktop");
-            pm.getMenu().add(0, 3, 2, "Power off");
+            pm.getMenu().add(0, 3, 2, "Power menu");
             pm.setOnMenuItemClickListener(it -> {
                 host.closePopups();
                 if (it.getItemId() == 1) host.requestPowerAction("lock");
-                else if (it.getItemId() == 2) host.requestPowerAction("restart");
                 else host.requestPowerAction("power");
                 return true;
             });
@@ -488,6 +484,14 @@ public final class StartMenuView extends LinearLayout {
                 row.addView(tv, tlp);
                 row.setOnClickListener(v -> launchApp(ae));
                 row.setOnLongClickListener(v -> { showAppMenu(v, ae); return true; });
+                row.setOnGenericMotionListener((v, ev) -> {
+                    if (ev.getActionMasked() == android.view.MotionEvent.ACTION_BUTTON_PRESS
+                            && ev.getActionButton() == android.view.MotionEvent.BUTTON_SECONDARY) {
+                        showAppMenu(v, ae);
+                        return true;
+                    }
+                    return false;
+                });
                 contentArea.addView(row);
             }
         } else {
@@ -507,6 +511,7 @@ public final class StartMenuView extends LinearLayout {
 
                 // 2x2 rounded card of top 3 apps + mini 4-app folder
                 LinearLayout card = new LinearLayout(ctx);
+                card.setOnClickListener(v -> { openFolder = cat; renderStartContent(""); });
                 card.setOrientation(VERTICAL);
                 card.setGravity(Gravity.CENTER);
                 int cp = PcTheme.dp(ctx, 12);
@@ -525,7 +530,18 @@ public final class StartMenuView extends LinearLayout {
                             iv.setImageDrawable(ae.icon);
                             LayoutParams ilp = new LayoutParams(PcTheme.dp(ctx, 42), PcTheme.dp(ctx, 42));
                             ilp.setMargins(PcTheme.dp(ctx, 6), PcTheme.dp(ctx, 5), PcTheme.dp(ctx, 6), PcTheme.dp(ctx, 5));
+                            iv.setTooltipText(ae.label);
+                            iv.setContentDescription(ae.label);
                             iv.setOnClickListener(v -> launchApp(ae));
+                            iv.setOnLongClickListener(v -> { showAppMenu(v, ae); return true; });
+                            iv.setOnGenericMotionListener((v, ev) -> {
+                                if (ev.getActionMasked() == android.view.MotionEvent.ACTION_BUTTON_PRESS
+                                        && ev.getActionButton() == android.view.MotionEvent.BUTTON_SECONDARY) {
+                                    showAppMenu(v, ae);
+                                    return true;
+                                }
+                                return false;
+                            });
                             rBox.addView(iv, ilp);
                         } else {
                             // Mini 2x2 folder icon button
@@ -629,42 +645,65 @@ public final class StartMenuView extends LinearLayout {
     }
 
     private void addAppGrid(Context ctx, List<AppEntry> apps, int cols, int labelColor, int iconDp) {
-        GridLayout g = new GridLayout(ctx);
-        g.setColumnCount(cols);
-        for (int i = 0; i < apps.size(); i++) {
-            final AppEntry ae = apps.get(i);
-            LinearLayout cell = new LinearLayout(ctx);
-            cell.setOrientation(VERTICAL);
-            cell.setGravity(Gravity.CENTER_HORIZONTAL);
-            cell.setPadding(PcTheme.dp(ctx, 4), PcTheme.dp(ctx, 8), PcTheme.dp(ctx, 4), PcTheme.dp(ctx, 8));
+        int rows = (apps.size() + cols - 1) / cols;
+        int cellRadius = PcTheme.dp(ctx, 16);
+        int highlight = PcTheme.withAlpha(theme.ink, theme.dark ? 0x22 : 0x16);
+        int pressed = PcTheme.withAlpha(theme.accent, 0x33);
+        for (int r = 0; r < rows; r++) {
+            LinearLayout row = new LinearLayout(ctx);
+            row.setOrientation(HORIZONTAL);
+            row.setLayoutParams(new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT));
+            for (int c = 0; c < cols; c++) {
+                int idx = r * cols + c;
+                if (idx >= apps.size()) {
+                    View spacer = new View(ctx);
+                    row.addView(spacer, new LayoutParams(0, 1, 1f));
+                    continue;
+                }
+                final AppEntry ae = apps.get(idx);
+                LinearLayout cell = new LinearLayout(ctx);
+                cell.setOrientation(VERTICAL);
+                cell.setGravity(Gravity.CENTER_HORIZONTAL);
+                cell.setPadding(PcTheme.dp(ctx, 4), PcTheme.dp(ctx, 8), PcTheme.dp(ctx, 4), PcTheme.dp(ctx, 8));
 
-            ImageView iv = new ImageView(ctx);
-            iv.setImageDrawable(ae.icon);
-            cell.addView(iv, new LayoutParams(PcTheme.dp(ctx, iconDp), PcTheme.dp(ctx, iconDp)));
+                android.graphics.drawable.StateListDrawable sld = new android.graphics.drawable.StateListDrawable();
+                sld.addState(new int[]{android.R.attr.state_pressed}, PcTheme.roundedRect(pressed, cellRadius));
+                sld.addState(new int[]{android.R.attr.state_hovered}, PcTheme.roundedRect(highlight, cellRadius));
+                sld.addState(new int[]{}, new android.graphics.drawable.ColorDrawable(Color.TRANSPARENT));
+                cell.setBackground(sld);
+                cell.setClickable(true);
+                cell.setFocusable(true);
 
-            TextView tv = new TextView(ctx);
-            tv.setText(ae.label);
-            tv.setTextSize(12);
-            tv.setTypeface(PcTheme.font(ctx, 500));
-            tv.setTextColor(labelColor);
-            tv.setGravity(Gravity.CENTER);
-            tv.setSingleLine(true);
-            tv.setEllipsize(TextUtils.TruncateAt.END);
-            LayoutParams tlp = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
-            tlp.topMargin = PcTheme.dp(ctx, 6);
-            cell.addView(tv, tlp);
+                ImageView iv = new ImageView(ctx);
+                iv.setImageDrawable(ae.icon);
+                cell.addView(iv, new LayoutParams(PcTheme.dp(ctx, iconDp), PcTheme.dp(ctx, iconDp)));
 
-            cell.setOnClickListener(v -> launchApp(ae));
-            cell.setOnLongClickListener(v -> { showAppMenu(v, ae); return true; });
+                TextView tv = new TextView(ctx);
+                tv.setText(ae.label);
+                tv.setTextSize(12);
+                tv.setTypeface(PcTheme.font(ctx, 500));
+                tv.setTextColor(labelColor);
+                tv.setGravity(Gravity.CENTER);
+                tv.setSingleLine(true);
+                tv.setEllipsize(TextUtils.TruncateAt.END);
+                LayoutParams tlp = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
+                tlp.topMargin = PcTheme.dp(ctx, 6);
+                cell.addView(tv, tlp);
 
-            GridLayout.LayoutParams glp = new GridLayout.LayoutParams();
-            glp.width = 0;
-            glp.height = GridLayout.LayoutParams.WRAP_CONTENT;
-            glp.columnSpec = GridLayout.spec(i % cols, 1f);
-            glp.rowSpec = GridLayout.spec(i / cols);
-            g.addView(cell, glp);
+                cell.setOnClickListener(v -> launchApp(ae));
+                cell.setOnLongClickListener(v -> { showAppMenu(v, ae); return true; });
+                cell.setOnGenericMotionListener((v, ev) -> {
+                    if (ev.getActionMasked() == android.view.MotionEvent.ACTION_BUTTON_PRESS
+                            && ev.getActionButton() == android.view.MotionEvent.BUTTON_SECONDARY) {
+                        showAppMenu(v, ae);
+                        return true;
+                    }
+                    return false;
+                });
+                row.addView(cell, new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f));
+            }
+            contentArea.addView(row);
         }
-        contentArea.addView(g);
     }
 
     private TextView sectionHeader(Context ctx, String text) {
@@ -693,11 +732,16 @@ public final class StartMenuView extends LinearLayout {
         pm.getMenu().add(0, 1, 0, "Open");
         boolean pinned = PcConfig.getPinnedApps(ctx).contains(ae.pkg);
         pm.getMenu().add(0, 2, 1, pinned ? "Unpin from taskbar" : "Pin to taskbar");
-        pm.getMenu().add(0, 3, 2, "App info");
+        pm.getMenu().add(0, 4, 2, "Add shortcut to desktop");
+        pm.getMenu().add(0, 3, 3, "App info");
         pm.setOnMenuItemClickListener(it -> {
             if (it.getItemId() == 1) launchApp(ae);
             else if (it.getItemId() == 2) PcConfig.togglePinnedApp(ctx, ae.pkg);
-            else {
+            else if (it.getItemId() == 4) {
+                boolean added = PcConfig.addDesktopShortcut(ctx, ae.pkg);
+                android.widget.Toast.makeText(ctx, added ? "Added to desktop" : "Already on desktop",
+                        android.widget.Toast.LENGTH_SHORT).show();
+            } else {
                 host.closePopups();
                 Intent i = new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                         android.net.Uri.parse("package:" + ae.pkg));
@@ -710,33 +754,25 @@ public final class StartMenuView extends LinearLayout {
 
     private void launchApp(AppEntry ae) {
         host.closePopups();
-        try {
-            Intent i = getContext().getPackageManager().getLaunchIntentForPackage(ae.pkg);
-            if (i != null) PcOverlayService.launchFreeform(getContext(), i);
-        } catch (Throwable ignored) {}
+        PcOverlayService.launchApp(getContext(), ae.intent);
     }
 
-    private void loadApps(Context ctx) {
+    void updateApps(AppCatalog catalog) {
+        loadApps(catalog);
+        String q = searchBox.getText().toString();
+        if (style == PcConfig.LAUNCHER_CLASSIC) renderClassicContent(q);
+        else if (style == PcConfig.LAUNCHER_MODERN) renderModernContent(q);
+        else renderStartContent(q);
+    }
+
+    private void loadApps(AppCatalog catalog) {
+        allApps.clear();
         for (String c : CATS) categorized.put(c, new ArrayList<>());
-        PackageManager pm = ctx.getPackageManager();
-        Intent main = new Intent(Intent.ACTION_MAIN);
-        main.addCategory(Intent.CATEGORY_LAUNCHER);
-        List<ResolveInfo> ris = pm.queryIntentActivities(main, 0);
-        for (ResolveInfo ri : ris) {
-            if (ri.activityInfo == null) continue;
-            String pkg = ri.activityInfo.packageName;
-            String label = ri.loadLabel(pm).toString();
-            if ("org.a18pc.shell".equals(pkg) && label.contains("Desktop")) {
-                label = "Desktop & taskbar";
-            }
-            Drawable icon = ri.loadIcon(pm);
-            AppEntry ae = new AppEntry(pkg, label, icon);
-            allApps.add(ae);
-            categorized.get(guessCategory(pkg, label)).add(ae);
-        }
-        Collections.sort(allApps, (a, b) -> a.label.compareToIgnoreCase(b.label));
-        for (List<AppEntry> l : categorized.values()) {
-            Collections.sort(l, (a, b) -> a.label.compareToIgnoreCase(b.label));
+        for (AppCatalog.App app : catalog.apps) {
+            String label = app.pkg.equals(getContext().getPackageName()) ? "Desktop & taskbar" : app.label;
+            AppEntry entry = new AppEntry(app.pkg, label, app.newIcon(getContext()), app.intent);
+            allApps.add(entry);
+            categorized.get(guessCategory(app.pkg, label)).add(entry);
         }
     }
 
@@ -772,7 +808,9 @@ public final class StartMenuView extends LinearLayout {
         final String pkg;
         final String label;
         final Drawable icon;
-        AppEntry(String pkg, String label, Drawable icon) {
+        final Intent intent;
+        AppEntry(String pkg, String label, Drawable icon, Intent intent) {
+            this.intent = intent;
             this.pkg = pkg; this.label = label; this.icon = icon;
         }
     }

@@ -1,0 +1,48 @@
+// Prebuilt desktop browsers (both Google Chrome and Chromium Desktop with extensions)
+// for Android 18 Beta 2 x86_64 PC port (akrum-bakrum).
+
+android_app_import {
+    name: "ChromiumDesktop",
+    apk: "ChromiumDesktop.apk",
+    presigned: true,
+    privileged: true,
+    product_specific: true,
+    dex_preopt: {
+        enabled: false,
+    },
+    overrides: ["Browser2", "Jelly"],
+    required: ["privapp-permissions-chromiumdesktop"],
+}
+
+android_app_import {
+    name: "ChromeDesktop",
+    apk: "ChromeDesktop.apk",
+    presigned: true,
+    privileged: true,
+    product_specific: true,
+    dex_preopt: {
+        enabled: false,
+    },
+    required: ["privapp-permissions-chromedesktop"],
+}
+
+prebuilt_etc {
+    name: "privapp-permissions-chromiumdesktop",
+    src: "privapp-permissions-chromiumdesktop.xml",
+    sub_dir: "permissions",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "privapp-permissions-chromedesktop",
+    src: "privapp-permissions-chromedesktop.xml",
+    sub_dir: "permissions",
+    product_specific: true,
+}
+
+prebuilt_etc {
+    name: "android.hardware.type.pc",
+    src: "android.hardware.type.pc.xml",
+    sub_dir: "permissions",
+    product_specific: true,
+}

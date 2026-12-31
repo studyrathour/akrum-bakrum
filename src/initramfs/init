@@ -1,12 +1,13 @@
 #!/bin/busybox sh
-# Independent first-stage initramfs for Android 18 Beta 2 PC (akrum-bakrum).
-# Zero CapivaOS pc-init binary and zero capybara splash.
+# Independent first-stage initramfs for VeeraOS (Android 18 Beta 2 PC).
+# Supports Live ISO, Persistent USB (data.img), Installed GPT disk (A18PC_SYS + A18PC_DATA),
+# A/B slot fallback (slot_a <-> slot_b), writable /cache tmpfs, and direct Install mode.
 
 export PATH=/bin:/sbin
 
 echo ""
 echo "=================================================="
-echo "  Android 18 Beta 2 PC (akrum-bakrum) - Initramfs"
+echo "  VeeraOS (Android 18 Beta 2) - Initramfs"
 echo "=================================================="
 
 busybox mkdir -p /proc /sys /dev /dev/pts /run /mnt/src /mnt/newroot /lib/modules
@@ -23,13 +24,19 @@ SYS_IMG="system.img"
 ISO_FILE=""
 PERSIST="0"
 DEBUG_SHELL="0"
+INSTALL_MODE="0"
+REQ_SLOT=""
+DATA_DEV=""
 
 for arg in $(busybox cat /proc/cmdline); do
     case "$arg" in
         a18pc.src=*) SRC_DIR="${arg#a18pc.src=}" ;;
         a18pc.img=*) SYS_IMG="${arg#a18pc.img=}" ;;
+        a18pc.slot=*) REQ_SLOT="${arg#a18pc.slot=}" ;;
+        a18pc.data=*) DATA_DEV="${arg#a18pc.data=}" ;;
         iso-scan/filename=*) ISO_FILE="${arg#iso-scan/filename=}" ;;
         a18pc.persist=1) PERSIST="1" ;;
+        a18pc.install=1) INSTALL_MODE="1" ;;
         a18pc.shell=1) DEBUG_SHELL="1" ;;
     esac
 done
@@ -43,8 +50,52 @@ for mod in loop erofs overlay isofs ext4 vfat exfat ntfs3 sd_mod sr_mod ahci nvm
     fi
 done
 
-# Populate block device nodes if devtmpfs missed anything
 busybox mdev -s 2>/dev/null || true
+
+has_system_img() {
+    [ -f "/mnt/src/${SRC_DIR}/${SYS_IMG}" ] || \
+    [ -f "/mnt/src/${SRC_DIR}/slot_a/${SYS_IMG}" ] || \
+    [ -f "/mnt/src/${SRC_DIR}/slot_b/${SYS_IMG}" ]
+}
+
+resolve_data_dev() {
+    spec="$1"
+    # Try explicit LABEL= / UUID= via busybox findfs
+    case "$spec" in
+        LABEL=*|UUID=*)
+            found="$(busybox findfs "$spec" 2>/dev/null || true)"
+            if [ -n "$found" ] && [ -b "$found" ]; then
+                echo "$found"
+                return 0
+            fi
+            ;;
+    esac
+    # Try exact path, /dev/<name>, and /dev/block/<name> (handles mdev vs Android init paths)
+    if [ -n "$spec" ]; then
+        base="$(busybox basename "$spec")"
+        for cand in "$spec" "/dev/${base}" "/dev/block/${base}"; do
+            if [ -b "$cand" ]; then
+                echo "$cand"
+                return 0
+            fi
+        done
+    fi
+    # Fallback: lookup A18PC_DATA partition label directly
+    found="$(busybox findfs LABEL=A18PC_DATA 2>/dev/null || true)"
+    if [ -n "$found" ] && [ -b "$found" ]; then
+        echo "$found"
+        return 0
+    fi
+    # Second fallback: scan blkid output if findfs applet is unavailable
+    if busybox blkid >/dev/null 2>&1; then
+        found="$(busybox blkid 2>/dev/null | busybox grep 'LABEL="A18PC_DATA"' | busybox cut -d: -f1 | busybox head -n 1)"
+        if [ -n "$found" ] && [ -b "$found" ]; then
+            echo "$found"
+            return 0
+        fi
+    fi
+    return 1
+}
 
 try_mount_dev() {
     dev="$1"
@@ -55,16 +106,16 @@ try_mount_dev() {
                 busybox mkdir -p /mnt/iso_host
                 busybox mount --move /mnt/src /mnt/iso_host
                 if busybox mount -t iso9660 -o ro,loop "/mnt/iso_host${ISO_FILE}" /mnt/src 2>/dev/null; then
-                    if [ -f "/mnt/src/${SRC_DIR}/${SYS_IMG}" ]; then
-                        echo "[a18pc] Found ${SRC_DIR}/${SYS_IMG} inside loopback ISO ${ISO_FILE}"
+                    if has_system_img; then
+                        echo "[a18pc] Found ${SRC_DIR} inside loopback ISO ${ISO_FILE}"
                         return 0
                     fi
                     busybox umount /mnt/src 2>/dev/null || true
                 fi
                 busybox mount --move /mnt/iso_host /mnt/src
             fi
-            if [ -f "/mnt/src/${SRC_DIR}/${SYS_IMG}" ]; then
-                echo "[a18pc] Found ${SRC_DIR}/${SYS_IMG} on ${dev} (${fs})"
+            if has_system_img; then
+                echo "[a18pc] Found ${SRC_DIR} on ${dev} (${fs})"
                 return 0
             fi
             busybox umount /mnt/src 2>/dev/null || true
@@ -73,7 +124,7 @@ try_mount_dev() {
     return 1
 }
 
-echo "[a18pc] Scanning for /${SRC_DIR}/${SYS_IMG}..."
+echo "[a18pc] Scanning for /${SRC_DIR} system image..."
 FOUND=0
 for attempt in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15; do
     busybox mdev -s 2>/dev/null || true
@@ -91,30 +142,103 @@ if [ "$FOUND" != "1" ]; then
     exec busybox sh
 fi
 
+# Resolve A/B slot with automatic fallback
+ACTIVE_SLOT="$REQ_SLOT"
+if [ -z "$ACTIVE_SLOT" ] && [ -f "/mnt/src/${SRC_DIR}/boot_state" ]; then
+    ACTIVE_SLOT="$(busybox sed -n 's/^ACTIVE_SLOT=//p' "/mnt/src/${SRC_DIR}/boot_state" 2>/dev/null)"
+fi
+
+RESOLVED_IMG=""
+if [ "$ACTIVE_SLOT" = "a" ] && [ -f "/mnt/src/${SRC_DIR}/slot_a/${SYS_IMG}" ]; then
+    RESOLVED_IMG="/mnt/src/${SRC_DIR}/slot_a/${SYS_IMG}"
+elif [ "$ACTIVE_SLOT" = "b" ] && [ -f "/mnt/src/${SRC_DIR}/slot_b/${SYS_IMG}" ]; then
+    RESOLVED_IMG="/mnt/src/${SRC_DIR}/slot_b/${SYS_IMG}"
+elif [ "$ACTIVE_SLOT" = "a" ] && [ -f "/mnt/src/${SRC_DIR}/slot_b/${SYS_IMG}" ]; then
+    echo "[a18pc] WARNING: slot_a missing, falling back to slot_b"
+    ACTIVE_SLOT="b"
+    RESOLVED_IMG="/mnt/src/${SRC_DIR}/slot_b/${SYS_IMG}"
+elif [ "$ACTIVE_SLOT" = "b" ] && [ -f "/mnt/src/${SRC_DIR}/slot_a/${SYS_IMG}" ]; then
+    echo "[a18pc] WARNING: slot_b missing, falling back to slot_a"
+    ACTIVE_SLOT="a"
+    RESOLVED_IMG="/mnt/src/${SRC_DIR}/slot_a/${SYS_IMG}"
+elif [ -f "/mnt/src/${SRC_DIR}/slot_a/${SYS_IMG}" ]; then
+    ACTIVE_SLOT="a"
+    RESOLVED_IMG="/mnt/src/${SRC_DIR}/slot_a/${SYS_IMG}"
+elif [ -f "/mnt/src/${SRC_DIR}/${SYS_IMG}" ]; then
+    ACTIVE_SLOT="live"
+    RESOLVED_IMG="/mnt/src/${SRC_DIR}/${SYS_IMG}"
+fi
+
+echo "[a18pc] Selected slot=${ACTIVE_SLOT} image=${RESOLVED_IMG}"
+
 if [ "$DEBUG_SHELL" = "1" ]; then
     echo "[a18pc] Debug shell requested (exit to continue boot)"
     busybox sh
 fi
 
-# Ensure loop0 device exists
 [ -b /dev/loop0 ] || busybox mknod -m 0660 /dev/loop0 b 7 0 2>/dev/null || true
 [ -b /dev/loop1 ] || busybox mknod -m 0660 /dev/loop1 b 7 1 2>/dev/null || true
 
-busybox losetup -r /dev/loop0 "/mnt/src/${SRC_DIR}/${SYS_IMG}"
+busybox losetup -r /dev/loop0 "$RESOLVED_IMG"
 if ! busybox mount -t erofs -o ro /dev/loop0 /mnt/newroot 2>/dev/null; then
     busybox mount -t ext4 -o ro /dev/loop0 /mnt/newroot
 fi
 echo "[a18pc] Mounted system image at /mnt/newroot"
 
-# Prepare /data and /metadata (tmpfs in live mode; optional persistent data.img)
-busybox mkdir -p /mnt/newroot/data /mnt/newroot/metadata /mnt/newroot/mnt /mnt/newroot/proc /mnt/newroot/sys /mnt/newroot/dev
-if [ "$PERSIST" = "1" ] && [ -f "/mnt/src/${SRC_DIR}/data.img" ]; then
-    busybox mount -o loop,rw "/mnt/src/${SRC_DIR}/data.img" /mnt/newroot/data 2>/dev/null || \
-        busybox mount -t tmpfs -o mode=0771,size=75% tmpfs /mnt/newroot/data
-else
-    busybox mount -t tmpfs -o mode=0771,size=75% tmpfs /mnt/newroot/data
+# Prepare writable /data and /cache (prevents read-only EROFS /cache errors during post-fs)
+busybox mkdir -p /mnt/newroot/data /mnt/newroot/cache /mnt/newroot/metadata /mnt/newroot/mnt /mnt/newroot/proc /mnt/newroot/sys /mnt/newroot/dev
+DATA_MOUNTED=0
+
+# 1. Persistent GPT disk partition (supports LABEL=, /dev/vda4, and /dev/block/vda4)
+if [ -n "$DATA_DEV" ] || [ "$ACTIVE_SLOT" = "a" ] || [ "$ACTIVE_SLOT" = "b" ]; then
+    for try in 1 2 3; do
+        busybox mdev -s 2>/dev/null || true
+        RESOLVED_DATA="$(resolve_data_dev "$DATA_DEV" || true)"
+        if [ -n "$RESOLVED_DATA" ]; then
+            if busybox mount -t ext4 -o rw,noatime "$RESOLVED_DATA" /mnt/newroot/data 2>/dev/null; then
+                echo "[a18pc] Mounted persistent /data from ${RESOLVED_DATA}"
+                DATA_MOUNTED=1
+                break
+            fi
+        fi
+        busybox sleep 1
+    done
+    if [ "$DATA_MOUNTED" != "1" ] && [ -n "$DATA_DEV" ]; then
+        echo "[a18pc] WARNING: Could not mount persistent /data (${DATA_DEV}); falling back"
+    fi
 fi
+
+# 2. Persistent USB data.img (must remount /mnt/src read-write first!)
+if [ "$DATA_MOUNTED" != "1" ] && [ "$PERSIST" = "1" ] && [ -f "/mnt/src/${SRC_DIR}/data.img" ]; then
+    if busybox mount -o remount,rw /mnt/src 2>/dev/null; then
+        if busybox mount -o loop,rw "/mnt/src/${SRC_DIR}/data.img" /mnt/newroot/data 2>/dev/null; then
+            echo "[a18pc] Mounted persistent data.img (rw)"
+            DATA_MOUNTED=1
+        else
+            echo "[a18pc] WARNING: Failed to loop-mount data.img rw"
+        fi
+    else
+        echo "[a18pc] WARNING: Boot medium /mnt/src is read-only; cannot mount persistent data.img rw"
+    fi
+fi
+
+# 3. Live tmpfs /data fallback
+if [ "$DATA_MOUNTED" != "1" ]; then
+    busybox mount -t tmpfs -o mode=0771,size=75% tmpfs /mnt/newroot/data
+    echo "[a18pc] Mounted tmpfs /data (live mode)"
+fi
+
+# Writable /cache tmpfs (EROFS root is read-only; fixes post-fs recovery/backup errors)
+busybox mount -t tmpfs -o mode=0770,size=256M tmpfs /mnt/newroot/cache
+busybox mkdir -p /mnt/newroot/cache/recovery /mnt/newroot/cache/backup_stage /mnt/newroot/cache/backup /mnt/newroot/cache/lost+found 2>/dev/null || true
+busybox chmod 0770 /mnt/newroot/cache /mnt/newroot/cache/recovery /mnt/newroot/cache/backup_stage /mnt/newroot/cache/backup /mnt/newroot/cache/lost+found 2>/dev/null || true
+
 busybox mount -t tmpfs -o mode=0755,size=64M tmpfs /mnt/newroot/metadata
+
+# Record active boot info inside /data/.a18pc_boot for Installer & Updater UI
+echo "ACTIVE_SLOT=${ACTIVE_SLOT}" > /mnt/newroot/data/.a18pc_boot 2>/dev/null || true
+echo "DATA_PERSISTENT=${DATA_MOUNTED}" >> /mnt/newroot/data/.a18pc_boot 2>/dev/null || true
+echo "OPEN_INSTALLER=${INSTALL_MODE}" >> /mnt/newroot/data/.a18pc_boot 2>/dev/null || true
 
 # Provide a small sparse misc.img on loop1 for Android bootloader control message
 if busybox dd if=/dev/zero of=/run/misc.img bs=1M count=1 2>/dev/null; then
@@ -124,6 +248,10 @@ fi
 # Ensure required Android /dev subdirs exist before moving /dev onto read-only EROFS root
 busybox mkdir -p /dev/block /dev/socket /dev/pts
 busybox chmod 0755 /dev/block /dev/socket /dev/pts
+busybox mkdir -p /dev/input
+busybox mount -t tmpfs -o mode=0755,nosuid,noexec tmpfs /dev/input ||
+    echo "Warning: could not isolate /dev/input for Android ueventd"
+
 busybox mkdir -p /mnt/newroot/debug_ramdisk /mnt/newroot/second_stage_resources /mnt/newroot/mnt
 busybox mount -t tmpfs -o mode=0755,uid=0,gid=0 tmpfs /mnt/newroot/debug_ramdisk 2>/dev/null || true
 busybox mount -t tmpfs -o mode=0755,uid=0,gid=0 tmpfs /mnt/newroot/second_stage_resources 2>/dev/null || true

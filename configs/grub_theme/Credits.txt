@@ -1,0 +1,20 @@
+Orbit for GRUB 2 is an independent Android 18 theme concept.
+Google did not create or endorse this theme.
+
+The Android robot is reproduced or modified from work created and shared by Google and used according to terms described in the Creative Commons 3.0 Attribution License.
+https://creativecommons.org/licenses/by/3.0/
+https://developer.android.com/distribute/marketing-tools/brand-guidelines
+The robot head appears in the wallpaper and in a redrawn menu icon.
+Android is a trademark of Google LLC.
+Android 18 wordmark source, with the colors adapted for a dark background
+https://developer.android.com/blog/posts/the-first-beta-of-android-18
+
+Open Sans Regular and Semibold
+Digitized data copyright (c) 2010-2011, Google Corporation.
+Source https://www.opensans.com/
+Licensed under Apache License 2.0. See Apache-2.0.txt.
+These fonts were converted to GRUB PFF2 with a subset of characters
+and the family name Orbit for use by this theme.
+
+The system names and logos in the example menu identify the corresponding
+products. Their marks belong to their respective owners.

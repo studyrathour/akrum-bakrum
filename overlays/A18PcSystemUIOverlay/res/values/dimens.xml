@@ -13,9 +13,8 @@
     <dimen name="freeform_decor_caption_height">42dp</dimen>
     <dimen name="desktop_mode_dragged_task_radius">19dp</dimen>
 
-    <!-- Collapse native SystemUI top status bar height to 0dp across all modes
-         so Single Bar has zero unwanted top bar and Standard/Dock have zero ghost clock. -->
-    <dimen name="status_bar_height">0dp</dimen>
+    <!-- Stock mode keeps real Pixel SystemUI status bar height; Customized mode collapses it
+         to 0dp via the dynamic A18PcCustomBarsSystemUIOverlay. -->
 
     <!-- Golden Gate Quick Settings panel radius (33dp). -->
     <dimen name="qs_corner_radius">33dp</dimen>

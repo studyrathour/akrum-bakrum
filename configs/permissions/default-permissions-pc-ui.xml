@@ -1,5 +1,4 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Runtime permissions granted by default for desktop UI system apps. -->
 <exceptions>
     <exception package="com.android.systemui">
         <permission name="android.permission.READ_CALENDAR" fixed="false" />
@@ -7,8 +6,19 @@
     <exception package="org.a18pc.shell">
         <permission name="android.permission.POST_NOTIFICATIONS" fixed="false" />
         <permission name="android.permission.BLUETOOTH_CONNECT" fixed="false" />
+        <permission name="android.permission.BLUETOOTH_SCAN" fixed="false" />
+        <permission name="android.permission.ACCESS_FINE_LOCATION" fixed="false" />
+        <permission name="android.permission.ACCESS_COARSE_LOCATION" fixed="false" />
+        <permission name="android.permission.NEARBY_WIFI_DEVICES" fixed="false" />
         <permission name="android.permission.READ_MEDIA_IMAGES" fixed="false" />
         <permission name="android.permission.READ_MEDIA_VIDEO" fixed="false" />
         <permission name="android.permission.READ_MEDIA_AUDIO" fixed="false" />
+    </exception>
+    <exception package="dev.suraj.blue.files">
+        <permission name="android.permission.POST_NOTIFICATIONS" fixed="false" />
+    </exception>
+    <exception package="dev.suraj.blue.diagnostics">
+        <permission name="android.permission.CAMERA" fixed="false" />
+        <permission name="android.permission.RECORD_AUDIO" fixed="false" />
     </exception>
 </exceptions>

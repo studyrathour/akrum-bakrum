@@ -2,18 +2,20 @@ package org.a18pc.shell;
 
 import android.graphics.Canvas;
 import android.graphics.ColorFilter;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
+import android.graphics.Shader;
 import android.graphics.drawable.Drawable;
 
 /**
- * Exact 4-dot Google-colored Start / Desktop menu mark from Golden Gate Android 18:
+ * Exact Pixel-Start.svg vector mark for Custom Mode Start menu button:
  * viewBox="0 0 36 36"
- *   blue  (10,10,r=6.2,#4285ff)
- *   red   (25,10,r=6.2,#f34a42)
- *   yellow(10,25,r=6.2,#fbbc04)
- *   green ring (23.6,23.6,r=5.2,stroke=#16aa63,width=3.6) + handle m27.7 27.7 4.7 4.7
+ *   cobalt circle (9.6, 9.6, r=6.35)
+ *   sky circle    (24.35, 9.6, r=6.35)
+ *   iris circle   (9.6, 24.35, r=6.35)
+ *   search ring   (23.75, 23.75, r=5.05, strokeWidth=3.25) + handle (27.45,27.45 -> 31.35,31.35)
  */
 public final class GoogleStartIconDrawable extends Drawable {
     private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -38,19 +40,37 @@ public final class GoogleStartIconDrawable extends Drawable {
         c.save();
         c.translate(ox, oy);
 
-        fill.setColor(0xFF4285FF);
-        c.drawCircle(10f * u, 10f * u, 6.2f * u, fill);
+        // Cobalt top-left circle
+        fill.setShader(new LinearGradient(
+                4.77f * u, 4.27f * u, 13.66f * u, 15.70f * u,
+                new int[]{0xFF123CBF, 0xFF2358E4, 0xFF417EFF},
+                new float[]{0f, 0.48f, 1f}, Shader.TileMode.CLAMP));
+        c.drawCircle(9.6f * u, 9.6f * u, 6.35f * u, fill);
 
-        fill.setColor(0xFFF34A42);
-        c.drawCircle(25f * u, 10f * u, 6.2f * u, fill);
+        // Sky top-right circle
+        fill.setShader(new LinearGradient(
+                20.29f * u, 3.76f * u, 28.80f * u, 15.95f * u,
+                new int[]{0xFFAAD7FF, 0xFF80B4FB, 0xFF4E8CF9},
+                new float[]{0f, 0.52f, 1f}, Shader.TileMode.CLAMP));
+        c.drawCircle(24.35f * u, 9.6f * u, 6.35f * u, fill);
 
-        fill.setColor(0xFFFBBC04);
-        c.drawCircle(10f * u, 25f * u, 6.2f * u, fill);
+        // Iris bottom-left circle
+        fill.setShader(new LinearGradient(
+                4.52f * u, 18.64f * u, 14.68f * u, 29.94f * u,
+                new int[]{0xFF96B0FF, 0xFF7287FA, 0xFF4359EF},
+                new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
+        c.drawCircle(9.6f * u, 24.35f * u, 6.35f * u, fill);
+        fill.setShader(null);
 
-        stroke.setColor(0xFF16AA63);
-        stroke.setStrokeWidth(3.6f * u);
-        c.drawCircle(23.6f * u, 23.6f * u, 5.2f * u, stroke);
-        c.drawLine(27.7f * u, 27.7f * u, 32.4f * u, 32.4f * u, stroke);
+        // Search lens + handle
+        stroke.setShader(new LinearGradient(
+                19f * u, 18f * u, 32.5f * u, 32.5f * u,
+                new int[]{0xFF4185FF, 0xFF285EDB, 0xFF193DAE},
+                new float[]{0f, 0.5f, 1f}, Shader.TileMode.CLAMP));
+        stroke.setStrokeWidth(3.25f * u);
+        c.drawCircle(23.75f * u, 23.75f * u, 5.05f * u, stroke);
+        c.drawLine(27.45f * u, 27.45f * u, 31.35f * u, 31.35f * u, stroke);
+        stroke.setShader(null);
 
         c.restore();
     }

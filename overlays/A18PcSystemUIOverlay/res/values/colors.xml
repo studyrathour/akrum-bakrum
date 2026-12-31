@@ -2,7 +2,6 @@
 <resources>
     <!-- Exact Golden Gate Android 18 Blue iris palette for native SystemUI surfaces -->
     <color name="shade_panel_fallback">#FF102951</color>
-    <color name="status_bar_clock_color">#00000000</color>
     <color name="decor_button_dark_color">#FFE3EBFF</color>
     <color name="decor_button_light_color">#FF142746</color>
     <color name="decor_title_color">#FFE3EBFF</color>

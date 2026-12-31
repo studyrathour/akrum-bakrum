@@ -2,11 +2,11 @@
 # from generate-common-build-props
 # These properties identify this partition image.
 ####################################
-ro.product.product.brand=google
-ro.product.product.device=emu64xa16k
-ro.product.product.manufacturer=Google
-ro.product.product.model=sdk_gphone16k_x86_64
-ro.product.product.name=sdk_gphone16k_x86_64
+ro.product.product.brand=VeeraOS
+ro.product.product.device=veeraos_x86_64
+ro.product.product.manufacturer=VeeraOS
+ro.product.product.model=VeeraOS PC
+ro.product.product.name=veeraos_x86_64
 ro.product.build.date=Tue Dec 15 18:31:57 UTC 2026
 ro.product.build.date.utc=1797359517
 ro.product.build.fingerprint=google/sdk_gphone16k_x86_64/emu64xa16k:DEV/DP21.261204.009/17239458:userdebug/dev-keys
@@ -25,7 +25,7 @@ ro.product.build.version.sdk_full=37.2
 # begin build properties
 ro.build.id=DP21.261204.009
 ro.build.uuid=Rvw08fjFWV66qle_oqu0IE4Yv9Bpa85BWrJ-L-b_cyo
-ro.build.display.id=Android 18 Beta 2 PC (DP21.261204.009)
+ro.build.display.id=VeeraOS (Android 18 Beta 2 · DP21.261204.009)
 ro.build.version.incremental=17239458
 ro.build.version.sdk=37
 ro.build.version.sdk_full=37.2
@@ -124,4 +124,4 @@ ro.surface_flinger.supports_background_blur=1
 ro.audio.ihaladaptervendorextension_enabled=false
 ro.pm.ignore_32bit_abi_preference=true
 ro.sf.lcd_density=160
-qemu.hw.mainkeys=1
+qemu.hw.mainkeys=0

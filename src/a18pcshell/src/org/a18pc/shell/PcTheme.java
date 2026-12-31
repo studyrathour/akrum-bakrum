@@ -114,31 +114,71 @@ public final class PcTheme {
         this.searchBg = container;
     }
 
+    private static int sysColor(Context ctx, String name, int fallback) {
+        if (android.os.Build.VERSION.SDK_INT < 31) return fallback;
+        try {
+            int id = ctx.getResources().getIdentifier(name, "color", "android");
+            if (id != 0) return ctx.getColor(id);
+        } catch (Throwable ignored) {}
+        return fallback;
+    }
+
     public static PcTheme of(Context ctx) {
         boolean light = PcConfig.isLightTheme(ctx);
         boolean rose = PcConfig.getPalette(ctx) == PcConfig.PALETTE_GOLDEN_GATE;
         boolean glass = PcConfig.isGlassEnabled(ctx);
 
-        if (!light && !rose) {
+        if (rose) {
+            if (!light) {
+                return new PcTheme(false, true, glass,
+                        0xFF41243E, 0xFF28172B, 0xFF573051, 0xFFFFB7D8, 0xFF5C1238,
+                        0xFFFFEDFA, 0xFFE5C6DD, 0xFF12141C, 0xFF30323D, 0xFFC8CBD7,
+                        0xFFFFDFED, 0xFFB74870, 0xFF541039, 0xFFD682B2);
+            } else {
+                return new PcTheme(true, true, glass,
+                        0xFFFFE5F1, 0xFFFFF6FA, 0xFFFFDAEA, 0xFF9C396E, 0xFFFFFFFF,
+                        0xFF431730, 0xFF70405A, 0xFFEDF1FA, 0xFFD5DBE9, 0xFF3C4450,
+                        0xFFFFDFED, 0xFFB74870, 0xFF541039, 0xFFD682B2);
+            }
+        }
+
+        // Android 18 Material You / Dynamic Color grading (live wallpaper palette with Blue iris fallback)
+        if (!light) {
+            int bg = sysColor(ctx, "system_neutral1_900", 0xFF102951);
+            int low = sysColor(ctx, "system_neutral1_1000", 0xFF061B3B);
+            int high = sysColor(ctx, "system_neutral1_800", 0xFF1B3961);
+            int accent = sysColor(ctx, "system_accent1_200", 0xFF90BEFF);
+            int onAccent = sysColor(ctx, "system_accent1_900", 0xFF002E60);
+            int ink = sysColor(ctx, "system_neutral1_100", 0xFFE3EBFF);
+            int dim = sysColor(ctx, "system_neutral2_200", 0xFFB9CEEF);
+            int taskBg = mix(low, bg, 0.72f);
+            int keyBg = mix(high, ink, 0.84f);
+            int keyInk = sysColor(ctx, "system_neutral2_100", 0xFFC8CBD7);
+            int clockFace = sysColor(ctx, "system_accent1_100", 0xFFD1E3FF);
+            int clockMinute = sysColor(ctx, "system_accent1_500", 0xFF3765BC);
+            int clockHour = sysColor(ctx, "system_accent1_900", 0xFF09214D);
+            int clockDot = sysColor(ctx, "system_accent2_300", 0xFF648CDD);
             return new PcTheme(false, false, glass,
-                    0xFF102951, 0xFF061B3B, 0xFF1B3961, 0xFF90BEFF, 0xFF002E60,
-                    0xFFE3EBFF, 0xFFB9CEEF, 0xFF12141C, 0xFF30323D, 0xFFC8CBD7,
-                    0xFFD1E3FF, 0xFF3765BC, 0xFF09214D, 0xFF648CDD);
-        } else if (light && !rose) {
-            return new PcTheme(true, false, glass,
-                    0xFFE2EBFF, 0xFFF6F9FF, 0xFFD3E1FD, 0xFF245DB0, 0xFFFFFFFF,
-                    0xFF142746, 0xFF384F73, 0xFFEDF1FA, 0xFFD5DBE9, 0xFF3C4450,
-                    0xFFEBF1FF, 0xFF3165B8, 0xFF092145, 0xFF5782DA);
-        } else if (!light) {
-            return new PcTheme(false, true, glass,
-                    0xFF41243E, 0xFF28172B, 0xFF573051, 0xFFFFB7D8, 0xFF5C1238,
-                    0xFFFFEDFA, 0xFFE5C6DD, 0xFF12141C, 0xFF30323D, 0xFFC8CBD7,
-                    0xFFFFDFED, 0xFFB74870, 0xFF541039, 0xFFD682B2);
+                    bg, low, high, accent, onAccent, ink, dim, taskBg, keyBg, keyInk,
+                    clockFace, clockMinute, clockHour, clockDot);
         } else {
-            return new PcTheme(true, true, glass,
-                    0xFFFFE5F1, 0xFFFFF6FA, 0xFFFFDAEA, 0xFF9C396E, 0xFFFFFFFF,
-                    0xFF431730, 0xFF70405A, 0xFFEDF1FA, 0xFFD5DBE9, 0xFF3C4450,
-                    0xFFFFDFED, 0xFFB74870, 0xFF541039, 0xFFD682B2);
+            int bg = sysColor(ctx, "system_neutral1_50", 0xFFE2EBFF);
+            int low = sysColor(ctx, "system_neutral1_0", 0xFFF6F9FF);
+            int high = sysColor(ctx, "system_neutral1_100", 0xFFD3E1FD);
+            int accent = sysColor(ctx, "system_accent1_600", 0xFF245DB0);
+            int onAccent = sysColor(ctx, "system_accent1_0", 0xFFFFFFFF);
+            int ink = sysColor(ctx, "system_neutral1_900", 0xFF142746);
+            int dim = sysColor(ctx, "system_neutral2_700", 0xFF384F73);
+            int taskBg = mix(low, bg, 0.70f);
+            int keyBg = sysColor(ctx, "system_neutral2_100", 0xFFD5DBE9);
+            int keyInk = sysColor(ctx, "system_neutral2_700", 0xFF3C4450);
+            int clockFace = sysColor(ctx, "system_accent1_100", 0xFFEBF1FF);
+            int clockMinute = sysColor(ctx, "system_accent1_600", 0xFF3165B8);
+            int clockHour = sysColor(ctx, "system_accent1_900", 0xFF092145);
+            int clockDot = sysColor(ctx, "system_accent2_400", 0xFF5782DA);
+            return new PcTheme(true, false, glass,
+                    bg, low, high, accent, onAccent, ink, dim, taskBg, keyBg, keyInk,
+                    clockFace, clockMinute, clockHour, clockDot);
         }
     }
 

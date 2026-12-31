@@ -75,6 +75,25 @@ public final class PcIconDrawable extends Drawable {
     public static final int WALLPAPER = 60;
     public static final int CALENDAR = 61;
     public static final int ARROW_UP_RIGHT = 62;
+    public static final int SETTINGS_FILLED = 63;
+    public static final int WIFI_OFF = 64;
+    public static final int BLUETOOTH_OFF = 65;
+    public static final int ROTATE_BOX = 66;
+    public static final int BATTERY_SAVER_FILLED = 67;
+    public static final int ALARM_FILLED = 68;
+    public static final int HOME_FILLED = 69;
+    public static final int SCREEN_CAPTURE = 70;
+    public static final int WIFI_BAR_1 = 71;
+    public static final int WIFI_BAR_2 = 72;
+    public static final int WIFI_BAR_3 = 73;
+    public static final int LOCK_FILLED = 74;
+    public static final int REFRESH = 75;
+    public static final int PLUS = 76;
+    public static final int CHEVRON_UP = 77;
+    public static final int HEADPHONES = 78;
+    public static final int PHONE_CALL = 79;
+    public static final int SPEAKER = 80;
+    public static final int SPEAKER_OFF = 81;
 
     private final int type;
     private final Paint stroke;
@@ -122,20 +141,22 @@ public final class PcIconDrawable extends Drawable {
                 c.drawPath(path, fill);
                 break;
             case SETTINGS:
-                c.drawCircle(12 * u, 12 * u, 3.2f * u, stroke);
-                for (int i = 0; i < 8; i++) {
-                    double a = i * Math.PI / 4.0;
-                    float x1 = 12 * u + (float) Math.cos(a) * 6.2f * u;
-                    float y1 = 12 * u + (float) Math.sin(a) * 6.2f * u;
-                    float x2 = 12 * u + (float) Math.cos(a) * 9.0f * u;
-                    float y2 = 12 * u + (float) Math.sin(a) * 9.0f * u;
-                    c.drawLine(x1, y1, x2, y2, stroke);
+                for (int i = 0; i < 32; i++) {
+                    double angle = i * Math.PI / 16;
+                    float radius = (i % 4 < 2 ? 9.5f : 7.2f) * u;
+                    float x = 12 * u + (float) Math.cos(angle) * radius;
+                    float y = 12 * u + (float) Math.sin(angle) * radius;
+                    if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
                 }
+                path.close();
+                c.drawPath(path, stroke);
+                c.drawCircle(12 * u, 12 * u, 3.2f * u, stroke);
                 break;
             case POWER:
-                rf.set(5 * u, 5 * u, 19 * u, 19 * u);
+                stroke.setStrokeWidth(2.2f * u);
+                rf.set(4.8f * u, 4.8f * u, 19.2f * u, 19.2f * u);
                 c.drawArc(rf, -55, 290, false, stroke);
-                c.drawLine(12 * u, 3 * u, 12 * u, 11 * u, stroke);
+                c.drawLine(12 * u, 2.8f * u, 12 * u, 11.2f * u, stroke);
                 break;
             case CHEVRON_DOWN:
                 path.moveTo(6.5f * u, 9.5f * u);
@@ -193,12 +214,12 @@ public final class PcIconDrawable extends Drawable {
                 c.drawArc(rf, -90, 90, false, stroke);
                 break;
             case MODES:
-                c.drawCircle(12 * u, 12 * u, 8.2f * u, fill);
-                Paint cut = new Paint(fill);
-                cut.setColor(0xFFFFFFFF);
-                cut.setStyle(Paint.Style.STROKE);
-                cut.setStrokeWidth(2.2f * u);
-                c.drawLine(8 * u, 12 * u, 16 * u, 12 * u, cut);
+                path.setFillType(Path.FillType.EVEN_ODD);
+                path.addCircle(12 * u, 12 * u, 8.8f * u, Path.Direction.CW);
+                rf.set(7.4f * u, 10.6f * u, 16.6f * u, 13.4f * u);
+                path.addRoundRect(rf, 1.2f * u, 1.2f * u, Path.Direction.CW);
+                c.drawPath(path, fill);
+                path.setFillType(Path.FillType.WINDING);
                 break;
             case AIRPLANE:
                 path.moveTo(12 * u, 3 * u);
@@ -591,6 +612,214 @@ public final class PcIconDrawable extends Drawable {
                 path.lineTo(17 * u, 7 * u);
                 path.lineTo(17 * u, 15 * u);
                 c.drawPath(path, stroke);
+                break;
+            case SETTINGS_FILLED:
+                path.setFillType(Path.FillType.EVEN_ODD);
+                for (int i = 0; i < 32; i++) {
+                    double angle = i * Math.PI / 16 - Math.PI / 16;
+                    float radius = (i % 4 < 2 ? 9.6f : 7.0f) * u;
+                    float x = 12 * u + (float) Math.cos(angle) * radius;
+                    float y = 12 * u + (float) Math.sin(angle) * radius;
+                    if (i == 0) path.moveTo(x, y); else path.lineTo(x, y);
+                }
+                path.close();
+                path.addCircle(12 * u, 12 * u, 3.1f * u, Path.Direction.CW);
+                c.drawPath(path, fill);
+                path.setFillType(Path.FillType.WINDING);
+                break;
+            case WIFI_OFF:
+                rf.set(2.5f * u, 5 * u, 21.5f * u, 24 * u);
+                c.drawArc(rf, -135, 90, false, stroke);
+                rf.set(6 * u, 9 * u, 18 * u, 21 * u);
+                c.drawArc(rf, -135, 90, false, stroke);
+                rf.set(9.2f * u, 12.6f * u, 14.8f * u, 18.2f * u);
+                c.drawArc(rf, -135, 90, false, stroke);
+                c.drawCircle(12 * u, 18.5f * u, 1.4f * u, fill);
+                c.drawLine(4.5f * u, 4.5f * u, 19.5f * u, 19.5f * u, stroke);
+                break;
+            case BLUETOOTH_OFF:
+                path.moveTo(12 * u, 11.2f * u);
+                path.lineTo(12 * u, 3 * u);
+                path.lineTo(17 * u, 7.5f * u);
+                path.lineTo(13.2f * u, 11f * u);
+                c.drawPath(path, stroke);
+                path.reset();
+                path.moveTo(12 * u, 13 * u);
+                path.lineTo(12 * u, 21 * u);
+                path.lineTo(16.6f * u, 16.8f * u);
+                c.drawPath(path, stroke);
+                c.drawLine(12 * u, 12 * u, 7 * u, 16.5f * u, stroke);
+                c.drawLine(4.5f * u, 4.5f * u, 19.5f * u, 19.5f * u, stroke);
+                break;
+            case ROTATE_BOX:
+                // Exact CapivaOS auto-rotate: opposing corner arrows wrapping diagonally
+                path.moveTo(5.5f * u, 12 * u);
+                path.lineTo(12 * u, 5.5f * u);
+                path.lineTo(18.5f * u, 12 * u);
+                c.drawPath(path, stroke);
+                path.reset();
+                path.moveTo(18.5f * u, 8 * u);
+                path.lineTo(18.5f * u, 12 * u);
+                path.lineTo(14.5f * u, 12 * u);
+                c.drawPath(path, stroke);
+                path.reset();
+                path.moveTo(18.5f * u, 12 * u);
+                path.lineTo(12 * u, 18.5f * u);
+                path.lineTo(5.5f * u, 12 * u);
+                c.drawPath(path, stroke);
+                path.reset();
+                path.moveTo(5.5f * u, 16 * u);
+                path.lineTo(5.5f * u, 12 * u);
+                path.lineTo(9.5f * u, 12 * u);
+                c.drawPath(path, stroke);
+                break;
+            case BATTERY_SAVER_FILLED:
+                path.setFillType(Path.FillType.EVEN_ODD);
+                rf.set(3.2f * u, 7 * u, 18.8f * u, 17 * u);
+                path.addRoundRect(rf, 2.2f * u, 2.2f * u, Path.Direction.CW);
+                rf.set(19.4f * u, 9.8f * u, 21.4f * u, 14.2f * u);
+                path.addRoundRect(rf, 0.9f * u, 0.9f * u, Path.Direction.CW);
+                // '+' cutout
+                rf.set(8.3f * u, 11.1f * u, 13.7f * u, 12.9f * u);
+                path.addRect(rf, Path.Direction.CW);
+                rf.set(10.1f * u, 9.3f * u, 11.9f * u, 14.7f * u);
+                path.addRect(rf, Path.Direction.CW);
+                c.drawPath(path, fill);
+                path.setFillType(Path.FillType.WINDING);
+                break;
+            case ALARM_FILLED:
+                path.setFillType(Path.FillType.EVEN_ODD);
+                path.addCircle(12 * u, 13 * u, 7.6f * u, Path.Direction.CW);
+                // Clock hands cutout
+                rf.set(11.1f * u, 8.6f * u, 12.9f * u, 13.8f * u);
+                path.addRoundRect(rf, 0.8f * u, 0.8f * u, Path.Direction.CW);
+                path.moveTo(12 * u, 12.1f * u);
+                path.lineTo(15.6f * u, 14.4f * u);
+                path.lineTo(14.7f * u, 15.8f * u);
+                path.lineTo(11.1f * u, 13.5f * u);
+                path.close();
+                c.drawPath(path, fill);
+                path.setFillType(Path.FillType.WINDING);
+                // Ears
+                stroke.setStrokeWidth(2.1f * u);
+                c.drawLine(4.6f * u, 6.8f * u, 7.8f * u, 4.1f * u, stroke);
+                c.drawLine(19.4f * u, 6.8f * u, 16.2f * u, 4.1f * u, stroke);
+                break;
+            case HOME_FILLED:
+                path.moveTo(4.2f * u, 11.2f * u);
+                path.lineTo(12 * u, 4.2f * u);
+                path.lineTo(19.8f * u, 11.2f * u);
+                path.lineTo(19.8f * u, 19.6f * u);
+                path.lineTo(14.5f * u, 19.6f * u);
+                path.lineTo(14.5f * u, 13.6f * u);
+                path.lineTo(9.5f * u, 13.6f * u);
+                path.lineTo(9.5f * u, 19.6f * u);
+                path.lineTo(4.2f * u, 19.6f * u);
+                path.close();
+                c.drawPath(path, fill);
+                break;
+            case SCREEN_CAPTURE:
+                c.drawCircle(12 * u, 12 * u, 3.6f * u, fill);
+                stroke.setStrokeWidth(2.1f * u);
+                rf.set(4.0f * u, 4.0f * u, 20.0f * u, 20.0f * u);
+                c.drawArc(rf, -46, 92, false, stroke);
+                c.drawArc(rf, 134, 92, false, stroke);
+                break;
+            case WIFI_BAR_1:
+            case WIFI_BAR_2:
+            case WIFI_BAR_3: {
+                int level = type == WIFI_BAR_1 ? 1 : (type == WIFI_BAR_2 ? 2 : 3);
+                int baseColor = stroke.getColor();
+                int dimColor = (baseColor & 0x00FFFFFF) | 0x48000000;
+                stroke.setColor(level >= 3 ? baseColor : dimColor);
+                rf.set(2.5f * u, 5 * u, 21.5f * u, 24 * u);
+                c.drawArc(rf, -135, 90, false, stroke);
+                stroke.setColor(level >= 2 ? baseColor : dimColor);
+                rf.set(6 * u, 9 * u, 18 * u, 21 * u);
+                c.drawArc(rf, -135, 90, false, stroke);
+                stroke.setColor(level >= 1 ? baseColor : dimColor);
+                rf.set(9.2f * u, 12.6f * u, 14.8f * u, 18.2f * u);
+                c.drawArc(rf, -135, 90, false, stroke);
+                stroke.setColor(baseColor);
+                c.drawCircle(12 * u, 18.5f * u, 1.4f * u, fill);
+                break;
+            }
+            case LOCK_FILLED:
+                rf.set(6 * u, 10.5f * u, 18 * u, 20 * u);
+                c.drawRoundRect(rf, 2 * u, 2 * u, fill);
+                stroke.setStrokeWidth(2.0f * u);
+                rf.set(8.5f * u, 4.5f * u, 15.5f * u, 12 * u);
+                c.drawArc(rf, 180, 180, false, stroke);
+                c.drawLine(8.5f * u, 8.2f * u, 8.5f * u, 11 * u, stroke);
+                c.drawLine(15.5f * u, 8.2f * u, 15.5f * u, 11 * u, stroke);
+                break;
+            case REFRESH:
+                rf.set(5 * u, 5 * u, 19 * u, 19 * u);
+                c.drawArc(rf, -50, 285, false, stroke);
+                path.moveTo(15.8f * u, 4.2f * u);
+                path.lineTo(19.6f * u, 7.6f * u);
+                path.lineTo(15.2f * u, 9.2f * u);
+                c.drawPath(path, stroke);
+                break;
+            case PLUS:
+                stroke.setStrokeWidth(2.1f * u);
+                c.drawLine(12 * u, 5.5f * u, 12 * u, 18.5f * u, stroke);
+                c.drawLine(5.5f * u, 12 * u, 18.5f * u, 12 * u, stroke);
+                break;
+            case CHEVRON_UP:
+                path.moveTo(6.5f * u, 14.5f * u);
+                path.lineTo(12 * u, 9 * u);
+                path.lineTo(17.5f * u, 14.5f * u);
+                c.drawPath(path, stroke);
+                break;
+            case HEADPHONES:
+                rf.set(5 * u, 5 * u, 19 * u, 19 * u);
+                c.drawArc(rf, 180, 180, false, stroke);
+                rf.set(4.5f * u, 12 * u, 8.5f * u, 19 * u);
+                c.drawRoundRect(rf, 1.5f * u, 1.5f * u, fill);
+                rf.set(15.5f * u, 12 * u, 19.5f * u, 19 * u);
+                c.drawRoundRect(rf, 1.5f * u, 1.5f * u, fill);
+                break;
+            case PHONE_CALL:
+                path.moveTo(6.5f * u, 4.5f * u);
+                path.lineTo(9.5f * u, 4.5f * u);
+                path.lineTo(10.8f * u, 8.5f * u);
+                path.lineTo(8.5f * u, 10.2f * u);
+                path.quadTo(10.5f * u, 14 * u, 13.8f * u, 15.5f * u);
+                path.lineTo(15.5f * u, 13.2f * u);
+                path.lineTo(19.5f * u, 14.5f * u);
+                path.lineTo(19.5f * u, 17.5f * u);
+                path.quadTo(19.5f * u, 19.5f * u, 17.2f * u, 19.5f * u);
+                path.quadTo(4.5f * u, 19.5f * u, 4.5f * u, 6.8f * u);
+                path.quadTo(4.5f * u, 4.5f * u, 6.5f * u, 4.5f * u);
+                path.close();
+                c.drawPath(path, fill);
+                break;
+            case SPEAKER:
+                path.moveTo(4.5f * u, 9.5f * u);
+                path.lineTo(8.5f * u, 9.5f * u);
+                path.lineTo(13 * u, 5.5f * u);
+                path.lineTo(13 * u, 18.5f * u);
+                path.lineTo(8.5f * u, 14.5f * u);
+                path.lineTo(4.5f * u, 14.5f * u);
+                path.close();
+                c.drawPath(path, fill);
+                rf.set(13.2f * u, 8.8f * u, 17.5f * u, 15.2f * u);
+                c.drawArc(rf, -55, 110, false, stroke);
+                rf.set(12.2f * u, 6.2f * u, 20.5f * u, 17.8f * u);
+                c.drawArc(rf, -55, 110, false, stroke);
+                break;
+            case SPEAKER_OFF:
+                path.moveTo(4.5f * u, 9.5f * u);
+                path.lineTo(8.5f * u, 9.5f * u);
+                path.lineTo(13 * u, 5.5f * u);
+                path.lineTo(13 * u, 18.5f * u);
+                path.lineTo(8.5f * u, 14.5f * u);
+                path.lineTo(4.5f * u, 14.5f * u);
+                path.close();
+                c.drawPath(path, fill);
+                c.drawLine(15.5f * u, 9.2f * u, 20.5f * u, 14.8f * u, stroke);
+                c.drawLine(20.5f * u, 9.2f * u, 15.5f * u, 14.8f * u, stroke);
                 break;
         }
         c.restore();

@@ -6,7 +6,7 @@
 
     <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="36" />
 
-    <!-- Core overlay, packages, notifications, and PC desktop shell permissions -->
+    <!-- Core overlay, packages, tasks, Wi-Fi/BT scanning, notifications, and PC desktop shell permissions -->
     <uses-permission android:name="android.permission.SYSTEM_ALERT_WINDOW" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
@@ -14,6 +14,8 @@
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES" />
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES" />
     <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />
+    <uses-permission android:name="android.permission.REAL_GET_TASKS" />
+    <uses-permission android:name="android.permission.REORDER_TASKS" />
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.MANAGE_EXTERNAL_STORAGE" />
     <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
@@ -25,8 +27,12 @@
     <uses-permission android:name="android.permission.ACCESS_WIFI_STATE" />
     <uses-permission android:name="android.permission.CHANGE_WIFI_STATE" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <uses-permission android:name="android.permission.NEARBY_WIFI_DEVICES" />
     <uses-permission android:name="android.permission.BLUETOOTH" />
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" />
+    <uses-permission android:name="android.permission.BLUETOOTH_SCAN" />
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <uses-permission android:name="android.permission.EXPAND_STATUS_BAR" />
@@ -35,13 +41,17 @@
     <uses-permission android:name="android.permission.MEDIA_CONTENT_CONTROL" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.SET_WALLPAPER" />
+    <uses-permission android:name="android.permission.MONITOR_INPUT" />
+    <uses-permission android:name="android.permission.START_ACTIVITIES_FROM_BACKGROUND" />
 
+    <!-- Opt windows into acceleration individually. An application-wide true
+         forces GL even for WindowManager overlays on softpipe. -->
     <application
         android:allowBackup="false"
         android:label="@string/app_name"
         android:supportsRtl="true"
         android:theme="@style/AppTheme"
-        android:hardwareAccelerated="true">
+        android:hardwareAccelerated="false">
 
         <!-- Native Golden Gate / Blue Iris Android 18 Desktop Home Canvas -->
         <activity
@@ -49,8 +59,8 @@
             android:exported="true"
             android:label="Android 18 Desktop"
             android:launchMode="singleTask"
-            android:clearTaskOnLaunch="true"
             android:stateNotNeeded="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|uiMode|density|fontScale|locale"
             android:screenOrientation="landscape"
             android:theme="@style/AppTheme">
             <intent-filter>
@@ -60,30 +70,77 @@
             </intent-filter>
         </activity>
 
-        <!-- Launcher trigger & Settings dashboard injection (IA_SETTINGS) -->
+        <!-- Standalone Desktop & taskbar settings window (does not inject into native Android Settings) -->
         <activity
             android:name=".DesktopSettingsActivity"
+            android:icon="@drawable/ic_veera_settings"
+            android:hardwareAccelerated="false"
             android:exported="true"
             android:label="@string/settings_title"
-            android:launchMode="singleTop"
+            android:launchMode="singleTask"
+            android:taskAffinity="org.a18pc.shell.settings"
+            android:resizeableActivity="true"
             android:theme="@style/SettingsTheme">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <!-- Injects Desktop & Taskbar directly into Android System Settings -> System -->
+        </activity>
+
+        <!-- Boot-time and switch-any-time OS Mode chooser (Stock Pixel OS <-> Customized Desktop) -->
+        <activity
+            android:name=".ModeChooserActivity"
+            android:icon="@drawable/ic_veera_mode"
+            android:hardwareAccelerated="false"
+            android:exported="true"
+            android:label="OS Mode"
+            android:launchMode="singleTask"
+            android:taskAffinity="org.a18pc.shell.modechooser"
+            android:screenOrientation="landscape"
+            android:theme="@style/SettingsTheme">
             <intent-filter>
-                <action android:name="com.android.settings.action.IA_SETTINGS" />
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
-            <meta-data
-                android:name="com.android.settings.category"
-                android:value="com.android.settings.category.ia.system" />
-            <meta-data
-                android:name="com.android.settings.summary"
-                android:resource="@string/settings_summary" />
-            <meta-data
-                android:name="com.android.settings.order"
-                android:value="-120" />
+            <intent-filter>
+                <action android:name="org.a18pc.shell.ACTION_OPEN_MODE_CHOOSER" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- First-boot Beta Notice with 7s OK countdown (live and after install) -->
+        <activity
+            android:name=".BetaNoticeActivity"
+            android:icon="@drawable/ic_veera_mode"
+            android:hardwareAccelerated="false"
+            android:exported="true"
+            android:label="VeeraOS Beta Notice"
+            android:launchMode="singleTask"
+            android:excludeFromRecents="true"
+            android:taskAffinity="org.a18pc.shell.betanotice"
+            android:screenOrientation="landscape"
+            android:theme="@style/SettingsTheme">
+            <intent-filter>
+                <action android:name="org.a18pc.shell.ACTION_SHOW_BETA_NOTICE" />
+                <category android:name="android.intent.category.DEFAULT" />
+            </intent-filter>
+        </activity>
+
+        <!-- Standalone OS Installer, Disk Manager, A/B Updater, Add-on Manager & System Report -->
+        <activity
+            android:name=".InstallerActivity"
+            android:icon="@drawable/ic_veera_installer"
+            android:hardwareAccelerated="false"
+            android:exported="true"
+            android:label="OS Installer"
+            android:launchMode="singleTask"
+            android:taskAffinity="org.a18pc.shell.installer"
+            android:resizeableActivity="true"
+            android:theme="@style/SettingsTheme">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
         </activity>
 
         <!-- Shortcut activity to open Start Menu from launchers or keybindings -->

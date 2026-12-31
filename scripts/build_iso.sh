@@ -50,45 +50,60 @@ set timeout=5
 set default=0
 
 insmod all_video
+insmod gfxmenu
 insmod gfxterm
 insmod png
 set gfxmode=1280x720,1024x768,auto
 set gfxpayload=keep
-terminal_output gfxterm
 
 if [ -f /boot/grub/fonts/unicode.pf2 ]; then
     loadfont /boot/grub/fonts/unicode.pf2
 fi
-if [ -f /boot/grub/themes/a18pc/theme.txt ]; then
-    set theme=/boot/grub/themes/a18pc/theme.txt
+if [ -f /boot/grub/themes/a18pc/menu.pf2 ]; then
+    loadfont /boot/grub/themes/a18pc/menu.pf2
+fi
+if [ -f /boot/grub/themes/a18pc/small.pf2 ]; then
+    loadfont /boot/grub/themes/a18pc/small.pf2
 fi
 
-menuentry "Android 18 Beta 2 PC (Desktop)" {
+terminal_output gfxterm
+
+if [ -f /boot/grub/themes/a18pc/theme.txt ]; then
+    set theme=/boot/grub/themes/a18pc/theme.txt
+    export theme
+fi
+
+menuentry "VeeraOS (Desktop)" --class android18 {
     linux /a18pc/kernel androidboot.hardware=pc androidboot.selinux=permissive enforcing=0 firmware_class.path=/vendor/firmware console=tty0 loglevel=4 printk.devkmsg=on a18pc.src=a18pc a18pc.live=1 quiet
     initrd /a18pc/initrd.img
 }
 
-menuentry "Android 18 Beta 2 PC (VM / Safe Graphics - softpipe)" {
+menuentry "Install VeeraOS to Disk" --class disk {
+    linux /a18pc/kernel androidboot.hardware=pc androidboot.selinux=permissive enforcing=0 firmware_class.path=/vendor/firmware console=tty0 loglevel=4 printk.devkmsg=on a18pc.src=a18pc a18pc.live=1 a18pc.install=1 androidboot.softpipe=1 androidboot.nobootanim=1 androidboot.nodexopt=1 androidboot.pc.adb=1
+    initrd /a18pc/initrd.img
+}
+
+menuentry "VeeraOS (VM / Safe Graphics)" --class android18 {
     linux /a18pc/kernel androidboot.hardware=pc androidboot.selinux=permissive enforcing=0 firmware_class.path=/vendor/firmware console=tty0 loglevel=4 printk.devkmsg=on a18pc.src=a18pc a18pc.live=1 androidboot.softpipe=1 androidboot.nobootanim=1 androidboot.nodexopt=1 androidboot.pc.adb=1
     initrd /a18pc/initrd.img
 }
 
-menuentry "Android 18 Beta 2 PC (Debug: Serial Console + ADB)" {
+menuentry "VeeraOS (Debug + Serial)" --class settings {
     linux /a18pc/kernel androidboot.hardware=pc androidboot.selinux=permissive enforcing=0 firmware_class.path=/vendor/firmware console=tty0 console=ttyS0,115200 8250.nr_uarts=4 loglevel=7 printk.devkmsg=on a18pc.src=a18pc a18pc.live=1 androidboot.softpipe=1 androidboot.nobootanim=1 androidboot.nodexopt=1 androidboot.pc.adb=1
     initrd /a18pc/initrd.img
 }
 
-menuentry "Android 18 Beta 2 PC (Persistent USB / data.img)" {
+menuentry "VeeraOS (Persistent USB)" --class disk {
     linux /a18pc/kernel androidboot.hardware=pc androidboot.selinux=permissive enforcing=0 firmware_class.path=/vendor/firmware console=tty0 loglevel=4 printk.devkmsg=on a18pc.src=a18pc a18pc.live=1 a18pc.persist=1 quiet
     initrd /a18pc/initrd.img
 }
 
-menuentry "Android 18 Beta 2 PC (Safe Graphics / nomodeset)" {
+menuentry "VeeraOS (nomodeset)" --class android {
     linux /a18pc/kernel androidboot.hardware=pc androidboot.selinux=permissive enforcing=0 firmware_class.path=/vendor/firmware console=tty0 loglevel=4 printk.devkmsg=on a18pc.src=a18pc a18pc.live=1 nomodeset
     initrd /a18pc/initrd.img
 }
 
-menuentry "Android 18 Beta 2 PC (Recovery Initramfs Shell)" {
+menuentry "VeeraOS Recovery Shell" --class recovery {
     linux /a18pc/kernel androidboot.hardware=pc androidboot.selinux=permissive enforcing=0 console=tty0 console=ttyS0,115200 a18pc.src=a18pc a18pc.shell=1
     initrd /a18pc/initrd.img
 }

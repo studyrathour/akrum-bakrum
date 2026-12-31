@@ -101,12 +101,28 @@ qemu.hw.mainkeys=1
 open(p, "w").write(txt)
 PY
 
-# 4c. Copy CapivaOS PC desktop feature permissions into product
+# 4c. Copy CapivaOS PC desktop feature permissions + akrum-bakrum android.hardware.type.pc into product
 for f in pc-desktop-gms.xml android.software.freeform_window_management.xml; do
     if [ -f "$MNT/cap/system/product/etc/permissions/$f" ]; then
         sudo cp -a "$MNT/cap/system/product/etc/permissions/$f" "$ROOT/system/product/etc/permissions/$f"
     fi
 done
+CHROME_VENDOR_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/vendor/custom/apps/ChromeDesktop"
+for perm_xml in android.hardware.type.pc.xml privapp-permissions-chromiumdesktop.xml privapp-permissions-chromedesktop.xml; do
+    if [ -f "$CHROME_VENDOR_DIR/$perm_xml" ]; then
+        sudo cp -f "$CHROME_VENDOR_DIR/$perm_xml" "$ROOT/system/product/etc/permissions/$perm_xml"
+        sudo chmod 0644 "$ROOT/system/product/etc/permissions/$perm_xml"
+        sudo chown 0:0 "$ROOT/system/product/etc/permissions/$perm_xml"
+    fi
+done
+# Preinstall Chromium Desktop x64 (org.chromium.chrome, extensions) alongside Google Chrome (com.android.chrome)
+CHROMIUM_APK="$BASE/work/chromium_desktop/ChromiumDesktop.apk"
+if [ -f "$CHROMIUM_APK" ]; then
+    sudo mkdir -p "$ROOT/system/product/priv-app/ChromiumDesktop"
+    sudo cp -f "$CHROMIUM_APK" "$ROOT/system/product/priv-app/ChromiumDesktop/ChromiumDesktop.apk"
+    sudo chmod 0644 "$ROOT/system/product/priv-app/ChromiumDesktop/ChromiumDesktop.apk"
+    sudo chown -R 0:0 "$ROOT/system/product/priv-app/ChromiumDesktop"
+fi
 
 # 4d. Merge CapivaOS codec2 pc HAL into framework compatibility_matrix.device.xml
 FCM="$ROOT/system/etc/vintf/compatibility_matrix.device.xml"
@@ -131,15 +147,19 @@ PY
 # 4e. Install independent akrum-bakrum overlays, A18PcShell, bootanimation, prebuilts, perms & patches
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
+sudo rm -rf "$ROOT/system/system_ext/priv-app/PcTaskManager" \
+            "$ROOT/system/product/app/BlueTaskManager" \
+            "$ROOT/system/system_ext/etc/permissions/privapp-permissions-pctaskmanager.xml" \
+            "$ROOT/system/system_ext/etc/permissions/pctaskmanager-readproc.xml"
+
 sudo mkdir -p "$ROOT/system/product/overlay" \
               "$ROOT/system/product/app/PcWallpapers" \
               "$ROOT/system/product/media" \
               "$ROOT/system/product/etc/default-permissions" \
               "$ROOT/system/system_ext/priv-app/A18PcShell" \
-              "$ROOT/system/system_ext/priv-app/PcTaskManager" \
               "$ROOT/system/system_ext/etc/permissions"
 
-# Independent Phase 1 RROs (replaces CapivaOS PcDesktopSettingsOverlay & PcDesktopSettingsProviderOverlay)
+# Independent Phase 1 RROs (replaces legacy PcDesktopSettingsOverlay & PcDesktopSettingsProviderOverlay)
 for rro in "$REPO_ROOT/prebuilt/overlays/"*.apk; do
     if [ -f "$rro" ]; then
         sudo cp -f "$rro" "$ROOT/system/product/overlay/"
@@ -148,17 +168,16 @@ done
 sudo chmod 0644 "$ROOT/system/product/overlay/"*.apk
 sudo chown 0:0 "$ROOT/system/product/overlay/"*.apk
 
-# Custom independent Android 18 Beta 2 PC bootanimation.zip (uncompressed ZIP_STORED)
+# Custom independent VeeraOS bootanimation.zip (uncompressed ZIP_STORED)
 if [ -f "$REPO_ROOT/prebuilt/media/bootanimation.zip" ]; then
     sudo cp -f "$REPO_ROOT/prebuilt/media/bootanimation.zip" "$ROOT/system/product/media/bootanimation.zip"
     sudo chmod 0644 "$ROOT/system/product/media/bootanimation.zip"
     sudo chown 0:0 "$ROOT/system/product/media/bootanimation.zip"
 fi
 
-# System apps (A18PcShell + optional PC utilities; excludes CapivaOS PcInstaller capybara branding)
+# System apps (A18PcShell + wallpapers; excludes both Task Manager apps and legacy PcInstaller)
 for pair in \
     "A18PcShell.apk:$ROOT/system/system_ext/priv-app/A18PcShell/A18PcShell.apk" \
-    "PcTaskManager.apk:$ROOT/system/system_ext/priv-app/PcTaskManager/PcTaskManager.apk" \
     "PcWallpapers.apk:$ROOT/system/product/app/PcWallpapers/PcWallpapers.apk"; do
     src="$REPO_ROOT/prebuilt/apks/${pair%%:*}"
     dst="${pair#*:}"
@@ -169,8 +188,22 @@ for pair in \
     fi
 done
 
-for perm in "$REPO_ROOT/configs/permissions/privapp-permissions-"*.xml \
-            "$REPO_ROOT/configs/permissions/pctaskmanager-readproc.xml"; do
+# Preinstalled Blue Desktop M3 Expressive app suite (Files, Diagnostics, Text Editor)
+for pair in \
+    "Blue-Files.apk:$ROOT/system/product/app/BlueFiles/BlueFiles.apk" \
+    "Blue-Diagnostics.apk:$ROOT/system/product/app/BlueDiagnostics/BlueDiagnostics.apk" \
+    "Blue-Text-Editor.apk:$ROOT/system/product/app/BlueTextEditor/BlueTextEditor.apk"; do
+    src="$REPO_ROOT/prebuilt/apks/${pair%%:*}"
+    dst="${pair#*:}"
+    if [ -f "$src" ]; then
+        sudo mkdir -p "$(dirname "$dst")"
+        sudo cp -f "$src" "$dst"
+        sudo chmod 0644 "$dst"
+        sudo chown -R 0:0 "$(dirname "$dst")"
+    fi
+done
+
+for perm in "$REPO_ROOT/configs/permissions/privapp-permissions-"*.xml; do
     if [ -f "$perm" ]; then
         sudo cp -f "$perm" "$ROOT/system/system_ext/etc/permissions/"
     fi
@@ -204,6 +237,28 @@ if [ -f "$REPO_ROOT/bin/a18pc-bpf-alias" ]; then
     sudo cp -f "$REPO_ROOT/bin/a18pc-bpf-alias" "$ROOT/system/vendor/bin/a18pc-bpf-alias"
     sudo chmod 0755 "$ROOT/system/vendor/bin/a18pc-bpf-alias"
     sudo chown 0:0 "$ROOT/system/vendor/bin/a18pc-bpf-alias"
+fi
+
+if [ -f "$REPO_ROOT/bin/a18pc-mode-daemon" ]; then
+    sudo cp -f "$REPO_ROOT/bin/a18pc-mode-daemon" "$ROOT/system/vendor/bin/a18pc-mode-daemon"
+    sudo chmod 0755 "$ROOT/system/vendor/bin/a18pc-mode-daemon"
+    sudo chown 0:0 "$ROOT/system/vendor/bin/a18pc-mode-daemon"
+fi
+
+if [ -f "$REPO_ROOT/bin/a18pc-installer" ]; then
+    sudo cp -f "$REPO_ROOT/bin/a18pc-installer" "$ROOT/system/vendor/bin/a18pc-installer"
+    sudo chmod 0755 "$ROOT/system/vendor/bin/a18pc-installer"
+    sudo chown 0:0 "$ROOT/system/vendor/bin/a18pc-installer"
+fi
+
+if [ -d "$REPO_ROOT/prebuilt/installer" ]; then
+    sudo mkdir -p "$ROOT/system/vendor/a18pc-installer/grub_theme"
+    sudo cp -f "$REPO_ROOT/prebuilt/installer/"* "$ROOT/system/vendor/a18pc-installer/"
+    if [ -d "$REPO_ROOT/configs/grub_theme" ]; then
+        sudo cp -rf "$REPO_ROOT/configs/grub_theme/." "$ROOT/system/vendor/a18pc-installer/grub_theme/"
+    fi
+    sudo chown -R 0:0 "$ROOT/system/vendor/a18pc-installer"
+    sudo chmod -R a+rX "$ROOT/system/vendor/a18pc-installer"
 fi
 
 # Remove crash-looping emulator-only MultiDisplayProvider.apk
@@ -253,9 +308,12 @@ for pat in [
     "system/product/overlay/*.apk",
     "system/product/media/bootanimation.zip",
     "system/product/app/PcWallpapers",
+    "system/product/app/BlueFiles",
+    "system/product/app/BlueDiagnostics",
+    "system/product/app/BlueTextEditor",
+    "system/product/priv-app/ChromiumDesktop",
+    "system/product/etc/permissions/*.xml",
     "system/system_ext/priv-app/A18PcShell",
-    "system/system_ext/priv-app/PcTaskManager",
-    "system/system_ext/priv-app/PcInstaller",
     "system/system_ext/etc/permissions/*.xml",
     "system/product/etc/default-permissions/*.xml",
 ]:
@@ -264,6 +322,9 @@ for pat in [
 
 set_ctx(os.path.join(root, "system/vendor/etc/init/init.a18pc.rc"), "u:object_r:vendor_configs_file:s0")
 set_ctx(os.path.join(root, "system/vendor/bin/a18pc-bpf-alias"), "u:object_r:vendor_file:s0")
+set_ctx(os.path.join(root, "system/vendor/bin/a18pc-mode-daemon"), "u:object_r:vendor_file:s0")
+set_ctx(os.path.join(root, "system/vendor/bin/a18pc-installer"), "u:object_r:vendor_file:s0")
+set_ctx(os.path.join(root, "system/vendor/a18pc-installer"), "u:object_r:vendor_file:s0", recursive=True)
 
 # Google Android 18 Beta 2 (DP21.261204.009) system/bin/init compiles out androidboot.selinux=permissive
 # and unconditionally calls security_setenforce(1) at 0x11c35e..0x11c372:

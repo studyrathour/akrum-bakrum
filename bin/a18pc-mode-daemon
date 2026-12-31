@@ -1,0 +1,179 @@
+#!/system/bin/sh
+# Runtime OS mode switcher & VeeraOS system engine daemon.
+# Watches /data/user/0/org.a18pc.shell/files/mode_req written by ModeChooserActivity
+# and installer_req written by InstallerActivity (strictly whitelisted & sanitized).
+# Default navigation mode on both modes: 2 (Gesture); 0 (3-button) is also supported.
+
+REQ_FILE="/data/user/0/org.a18pc.shell/files/mode_req"
+LOG_TAG="A18PcMode"
+
+apply_nav() {
+    nav="$1"
+    [ "$nav" = "0" ] || nav="2"
+    settings put secure navigation_mode "$nav" >/dev/null 2>&1 || true
+}
+
+wait_systemui_ready() {
+    killall com.android.systemui >/dev/null 2>&1 || true
+    # Wait up to 16s for SystemUI process to respawn instead of blind sleep 3
+    i=0
+    while [ "$i" -lt 16 ]; do
+        sleep 1
+        if pidof com.android.systemui >/dev/null 2>&1; then
+            sleep 2
+            return 0
+        fi
+        i=$((i + 1))
+    done
+    log -t "$LOG_TAG" "WARNING: SystemUI did not respawn within 16s"
+    return 1
+}
+
+apply_mode() {
+    mode="$1"
+    nav="$2"
+    if [ "$mode" = "stock" ]; then
+        [ "$nav" = "2" ] || nav="0"
+    else
+        [ "$nav" = "0" ] || nav="2"
+    fi
+    apply_nav "$nav"
+
+    if [ "$mode" = "stock" ]; then
+        log -t "$LOG_TAG" "Switching to STOCK mode (nav=$nav)"
+        settings put global a18pc_os_mode stock >/dev/null 2>&1 || true
+        settings put global a18pc_overlay_bars_enabled 0 >/dev/null 2>&1 || true
+        settings put secure a18pc_overlay_bars_enabled 0 >/dev/null 2>&1 || true
+        settings put secure taskbar_pinning 1 >/dev/null 2>&1 || true
+
+        am start-foreground-service -n org.a18pc.shell/.PcOverlayService -a org.a18pc.shell.ACTION_MODE_STOCK >/dev/null 2>&1 || true
+
+        cmd overlay disable org.a18pc.overlay.custom.framework >/dev/null 2>&1 || true
+        cmd overlay disable org.a18pc.overlay.custom.systemui >/dev/null 2>&1 || true
+
+        if [ "$nav" = "0" ]; then
+            cmd overlay disable com.android.internal.systemui.navbar.gestural >/dev/null 2>&1 || true
+            cmd overlay enable com.android.internal.systemui.navbar.threebutton >/dev/null 2>&1 || true
+        else
+            cmd overlay disable com.android.internal.systemui.navbar.threebutton >/dev/null 2>&1 || true
+            cmd overlay enable com.android.internal.systemui.navbar.gestural >/dev/null 2>&1 || true
+        fi
+
+        pm enable com.google.android.apps.nexuslauncher >/dev/null 2>&1 || true
+        cmd package set-home-activity com.google.android.apps.nexuslauncher/.NexusLauncherActivity >/dev/null 2>&1 || true
+
+        wait_systemui_ready || true
+        am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1 || true
+    else
+        log -t "$LOG_TAG" "Switching to CUSTOMIZED mode (nav=$nav)"
+        settings put global a18pc_os_mode custom >/dev/null 2>&1 || true
+        settings put global a18pc_overlay_bars_enabled 1 >/dev/null 2>&1 || true
+        settings put secure a18pc_overlay_bars_enabled 1 >/dev/null 2>&1 || true
+
+        cmd overlay disable com.android.internal.systemui.navbar.gestural >/dev/null 2>&1 || true
+        cmd overlay disable com.android.internal.systemui.navbar.threebutton >/dev/null 2>&1 || true
+        cmd overlay enable org.a18pc.overlay.custom.framework >/dev/null 2>&1 || true
+        cmd overlay enable org.a18pc.overlay.custom.systemui >/dev/null 2>&1 || true
+
+        pm disable-user --user 0 com.google.android.apps.nexuslauncher >/dev/null 2>&1 || true
+        cmd package set-home-activity org.a18pc.shell/.DesktopHomeActivity >/dev/null 2>&1 || true
+
+        wait_systemui_ready || true
+
+        am start-foreground-service -n org.a18pc.shell/.PcOverlayService -a org.a18pc.shell.ACTION_MODE_CUSTOM >/dev/null 2>&1 || true
+        am start -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1 || true
+    fi
+
+    am broadcast -p org.a18pc.shell -a org.a18pc.shell.ACTION_MODE_APPLIED --es mode "$mode" --ei nav "$nav" >/dev/null 2>&1 || true
+}
+
+if [ "$1" = "apply" ]; then
+    apply_mode "${2:-custom}" "${3:-2}"
+    exit 0
+fi
+
+INST_REQ="/data/user/0/org.a18pc.shell/files/installer_req"
+INST_LOG="/data/user/0/org.a18pc.shell/files/installer_log"
+INST_DONE="/data/user/0/org.a18pc.shell/files/installer_done"
+INST_BIN="/system/vendor/bin/a18pc-installer"
+
+is_safe_installer_cmd() {
+    line="$1"
+    [ -n "$line" ] || return 1
+    # Reject shell metacharacters, path traversal (..), tabs, and control chars
+    case "$line" in
+        *';'*|*'|'*|*'&'*|*'$'*|*'`'*|*'('*|*')'*|*'<'*|*'>'*|*'\\'*) return 1 ;;
+        *'..'*) return 1 ;;
+        *'	'*) return 1 ;;
+    esac
+    sub="${line%% *}"
+    case "$sub" in
+        list-disks|status|install|update-check|update-apply|update-switch|update-rollback|addon-scan|addon-list|addon-install|addon-toggle|addon-remove|log-tail|report-collect|report-list|report-push|set-log-endpoint|set-log-consent|feedback-save|feedback-list)
+            ;;
+        *)
+            return 1 ;;
+    esac
+    # Reject unexpected flag arguments (leading '-') with globbing disabled
+    set -f
+    for tok in $line; do
+        case "$tok" in
+            -*) set +f; return 1 ;;
+        esac
+    done
+    set +f
+    return 0
+}
+
+log -t "$LOG_TAG" "Daemon started"
+# Wait briefly for SystemUI + DesktopHomeActivity to settle on boot, then show
+# InstallerActivity (if booted via "Install VeeraOS"), BetaNoticeActivity on first boot,
+# or ModeChooserActivity otherwise.
+(
+    sleep 7
+    open_inst="$(sed -n 's/^OPEN_INSTALLER=//p' /data/.a18pc_boot 2>/dev/null | tr -d '\r\n ')"
+    seen="$(settings get global veeraos_beta_notice_seen 2>/dev/null | tr -d '\r\n ')"
+    if [ "$open_inst" = "1" ]; then
+        log -t "$LOG_TAG" "Install mode requested -> launching VeeraOS InstallerActivity"
+        am start -n org.a18pc.shell/.InstallerActivity --es page install >/dev/null 2>&1 || true
+    elif [ "$seen" != "1" ]; then
+        log -t "$LOG_TAG" "First boot detected -> launching VeeraOS BetaNoticeActivity"
+        am start -n org.a18pc.shell/.BetaNoticeActivity --ez after_ack_mode_chooser true >/dev/null 2>&1 || true
+    else
+        log -t "$LOG_TAG" "Beta notice already acknowledged -> launching ModeChooserActivity"
+        am start -n org.a18pc.shell/.ModeChooserActivity >/dev/null 2>&1 || true
+    fi
+) &
+REQ_DIR="/data/user/0/org.a18pc.shell/files"
+while true; do
+    if [ -d "$REQ_DIR" ]; then
+        if [ -f "$REQ_FILE" ]; then
+            mode="$(sed -n '1p' "$REQ_FILE" 2>/dev/null | tr -d '\r\n ')"
+            nav="$(sed -n '2p' "$REQ_FILE" 2>/dev/null | tr -d '\r\n ')"
+            rm -f "$REQ_FILE"
+            if [ "$mode" = "stock" ] || [ "$mode" = "custom" ]; then
+                apply_mode "$mode" "${nav:-2}"
+            fi
+        fi
+        if [ -f "$INST_REQ" ] && [ -x "$INST_BIN" ]; then
+            cmd_line="$(sed -n '1p' "$INST_REQ" 2>/dev/null | tr -d '\r\n')"
+            rm -f "$INST_REQ" "$INST_DONE"
+            : > "$INST_LOG"
+            chmod 0644 "$INST_LOG" 2>/dev/null || true
+            set -f
+            if is_safe_installer_cmd "$cmd_line"; then
+                log -t "$LOG_TAG" "Installer command: $cmd_line"
+                # shellcheck disable=SC2086
+                "$INST_BIN" $cmd_line >> "$INST_LOG" 2>&1
+                rc="$?"
+            else
+                log -t "$LOG_TAG" "SECURITY: Rejected invalid installer_req: $cmd_line"
+                echo "ERROR: Rejected disallowed command" >> "$INST_LOG"
+                rc=1
+            fi
+            set +f
+            echo "$rc" > "$INST_DONE"
+            chmod 0644 "$INST_DONE" 2>/dev/null || true
+        fi
+    fi
+    sleep 2
+done

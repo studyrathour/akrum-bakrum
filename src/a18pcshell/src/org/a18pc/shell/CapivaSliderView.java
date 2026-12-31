@@ -29,11 +29,20 @@ public final class CapivaSliderView extends View {
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF rf = new RectF();
     private final android.graphics.Path path = new android.graphics.Path();
+    private boolean compact = false;
 
     public CapivaSliderView(Context ctx) {
         super(ctx);
         setClickable(true);
         setFocusable(true);
+    }
+
+    public void setCompact(boolean compact) {
+        if (this.compact != compact) {
+            this.compact = compact;
+            requestLayout();
+            invalidate();
+        }
     }
 
     public void setStyle(int activeColor, int trackColor, int iconColor, int iconType) {
@@ -67,7 +76,7 @@ public final class CapivaSliderView extends View {
 
     @Override
     protected void onMeasure(int widthMeasureSpec, int heightMeasureSpec) {
-        int h = PcTheme.dp(getContext(), 38);
+        int h = PcTheme.dp(getContext(), compact ? 32 : 40);
         int w = MeasureSpec.getSize(widthMeasureSpec);
         setMeasuredDimension(w, h);
     }
@@ -79,12 +88,12 @@ public final class CapivaSliderView extends View {
         float h = getHeight();
         if (w <= 0 || h <= 0) return;
 
-        float trackH = PcTheme.dp(getContext(), 30);
+        float trackH = PcTheme.dp(getContext(), compact ? 26 : 32);
         float ty = (h - trackH) / 2f;
         float tb = ty + trackH;
         float thumbW = PcTheme.dp(getContext(), 3);
         float gap = PcTheme.dp(getContext(), 4);
-        float outerR = PcTheme.dp(getContext(), 11);
+        float outerR = PcTheme.dp(getContext(), compact ? 13 : 16);
         float innerR = PcTheme.dp(getContext(), 2);
 
         float usable = Math.max(1f, w - thumbW - 2 * gap);
@@ -92,7 +101,7 @@ public final class CapivaSliderView extends View {
         float leftEnd = Math.max(0f, thumbCenter - thumbW / 2f - gap);
         float rightStart = Math.min(w, thumbCenter + thumbW / 2f + gap);
 
-        // Left active segment (11dp left, 2dp right)
+        // Left active segment (16dp left pill, 2dp right near thumb)
         if (leftEnd > PcTheme.dp(getContext(), 3)) {
             paint.setColor(activeColor);
             rf.set(0, ty, leftEnd, tb);
@@ -103,7 +112,7 @@ public final class CapivaSliderView extends View {
             c.drawPath(path, paint);
         }
 
-        // Right inactive segment (2dp left, 11dp right)
+        // Right inactive segment (2dp left near thumb, 16dp right pill)
         float rightW = w - rightStart;
         if (rightW > PcTheme.dp(getContext(), 3)) {
             paint.setColor(trackColor);
@@ -115,15 +124,15 @@ public final class CapivaSliderView extends View {
             c.drawPath(path, paint);
         }
 
-        // Vertical thumb divider (3dp x 38dp)
+        // Vertical thumb divider (3dp x 40dp)
         paint.setColor(activeColor);
         rf.set(thumbCenter - thumbW / 2f, 0, thumbCenter + thumbW / 2f, h);
         c.drawRoundRect(rf, thumbW, thumbW, paint);
 
         // Trailing icon inside right track
         if (endIcon != null) {
-            int iconSize = PcTheme.dp(getContext(), 18);
-            int rightMargin = PcTheme.dp(getContext(), 10);
+            int iconSize = PcTheme.dp(getContext(), compact ? 15 : 18);
+            int rightMargin = PcTheme.dp(getContext(), compact ? 9 : 10);
             int ix = Math.round(w - rightMargin - iconSize);
             int iy = Math.round((h - iconSize) / 2f);
             endIcon.setColor(ix < thumbCenter ? onAccentColor : iconColor);
@@ -134,13 +143,15 @@ public final class CapivaSliderView extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
+        if (!isEnabled()) return false;
         int a = e.getActionMasked();
         if (a == MotionEvent.ACTION_DOWN || a == MotionEvent.ACTION_MOVE || a == MotionEvent.ACTION_UP) {
             if (getParent() != null) getParent().requestDisallowInterceptTouchEvent(true);
             float f = Math.max(0f, Math.min(1f, e.getX() / Math.max(1f, getWidth())));
-            value = f;
-            invalidate();
-            if (listener != null) listener.onChanged(value, true);
+            if (Math.abs(value - f) > 0.001f) {
+                setValue(f);
+                if (listener != null) listener.onChanged(value, true);
+            }
             return true;
         }
         return super.onTouchEvent(e);
@@ -148,6 +159,7 @@ public final class CapivaSliderView extends View {
 
     @Override
     public boolean onGenericMotionEvent(MotionEvent e) {
+        if (!isEnabled()) return false;
         if (e.getAction() == MotionEvent.ACTION_SCROLL) {
             float v = e.getAxisValue(MotionEvent.AXIS_VSCROLL);
             if (Math.abs(v) > 0.01f) {

@@ -35,7 +35,7 @@ qemu-system-x86_64 \
   -device virtio-vga,xres=1280,yres=720 \
   -device qemu-xhci \
   -device usb-kbd \
-  -device usb-mouse \
+  -device usb-mouse,id=pcmouse \
   -netdev user,id=net0,hostfwd=tcp:127.0.0.1:5555-:5555 \
   -device virtio-net-pci,netdev=net0 \
   -cdrom "$ISO" \

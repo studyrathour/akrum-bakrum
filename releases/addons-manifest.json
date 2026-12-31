@@ -1,0 +1,15 @@
+{
+  "schema": 1,
+  "updatedAt": "2026-12-31T12:45:00Z",
+  "addons": [
+    {
+      "id": "veeraos-core-sample",
+      "name": "VeeraOS Sample Add-on Pack",
+      "kind": "zip",
+      "versionCode": 1,
+      "versionName": "1.0.0",
+      "size": "TBD",
+      "url": "https://sourceforge.net/projects/veeraos/files/Addons/"
+    }
+  ]
+}

@@ -67,6 +67,34 @@ public final class PcAccessibilityService extends AccessibilityService {
         int action = event.getAction();
         boolean isMetaKey = (code == KeyEvent.KEYCODE_META_LEFT || code == KeyEvent.KEYCODE_META_RIGHT);
 
+        // Ctrl+Space or Meta+Space -> Universal Search
+        if (code == KeyEvent.KEYCODE_SPACE && (event.isCtrlPressed() || event.isMetaPressed())) {
+            metaDownAlone = false;
+            if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                dispatchOverlayAction(PcOverlayService.ACTION_TOGGLE_SEARCH);
+            }
+            return true;
+        }
+
+        // Ctrl+Esc -> Toggle App Launcher / Start Menu
+        if (code == KeyEvent.KEYCODE_ESCAPE && event.isCtrlPressed()) {
+            metaDownAlone = false;
+            if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                dispatchOverlayAction(PcOverlayService.ACTION_TOGGLE_START);
+            }
+            return true;
+        }
+
+        // Alt+Tab -> Switch windows / Recents
+        if (code == KeyEvent.KEYCODE_TAB && event.isAltPressed()) {
+            metaDownAlone = false;
+            if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
+                performGlobalAction(GLOBAL_ACTION_RECENTS);
+            }
+            return true;
+        }
+
+        // Meta / Super tap alone -> Toggle App Launcher / Start Menu
         if (isMetaKey) {
             if (action == KeyEvent.ACTION_DOWN && event.getRepeatCount() == 0) {
                 metaDownAlone = true;
@@ -78,14 +106,32 @@ public final class PcAccessibilityService extends AccessibilityService {
             return false;
         }
 
-        if (action == KeyEvent.ACTION_DOWN && event.isMetaPressed()) {
+        // Any non-Meta key cancels a solo Meta tap
+        if (action == KeyEvent.ACTION_DOWN) {
             metaDownAlone = false;
+        }
+
+        if (action == KeyEvent.ACTION_DOWN && event.isMetaPressed() && event.getRepeatCount() == 0) {
             if (code == KeyEvent.KEYCODE_A) {
                 dispatchOverlayAction(PcOverlayService.ACTION_TOGGLE_CONTROL_CENTER);
                 return true;
             }
             if (code == KeyEvent.KEYCODE_N) {
                 dispatchOverlayAction(PcOverlayService.ACTION_TOGGLE_NOTIFICATIONS);
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_D) {
+                performGlobalAction(GLOBAL_ACTION_HOME);
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_L) {
+                performGlobalAction(GLOBAL_ACTION_LOCK_SCREEN);
+                return true;
+            }
+            if (code == KeyEvent.KEYCODE_I) {
+                Intent si = new Intent(this, DesktopSettingsActivity.class);
+                si.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                startActivity(si);
                 return true;
             }
         }

@@ -1,0 +1,1006 @@
+#!/system/bin/sh
+# VeeraOS Independent System Engine:
+#   - Standalone GPT Installer & Disk Manager (UEFI BOOTX64.EFI + BIOS boot.img/core.img)
+#   - A/B Slot Update & Rollback Engine (supports update directories & .zip packages)
+#   - Modular Add-on Manager (APK & ZIP modules with enable/disable & clean uninstall)
+#   - System Log Viewer, Diagnostic Report Collector & Structured Feedback Store
+# Uses built-in Android 18 tools (/system/bin/sgdisk, mkfs.ext4, newfs_msdos, blkid, sha256sum, tar, unzip).
+
+set -e
+export PATH=/system/bin:/system/vendor/bin:/system/xbin:$PATH
+
+OS_NAME="VeeraOS"
+OS_VERSION="VeeraOS (Android 18 Beta 2 · DP21.261204.009)"
+OS_VERSION_CODE="9"
+BOOTLOADER_DIR="/system/vendor/a18pc-installer"
+ADDON_ROOT="/data/a18pc/addons"
+UPDATE_STAGE="/data/a18pc/updates"
+REPORT_ROOT="/data/a18pc/reports"
+FEEDBACK_ROOT="/data/a18pc/feedback"
+LOG_ENDPOINT_CONF="/data/a18pc/log_endpoint.conf"
+SF_BASE_URL="https://sourceforge.net/projects/veeraos/files"
+SF_OTA_MANIFEST_URL="${SF_BASE_URL}/OTA/ota-manifest.json/download"
+SF_ADDONS_MANIFEST_URL="${SF_BASE_URL}/Addons/addons-manifest.json/download"
+PUBLIC_BASE="/sdcard/VeeraOS"
+MNT_SRC="/mnt/a18pc_src"
+MNT_EFI="/mnt/a18pc_efi"
+MNT_SYS="/mnt/a18pc_sys"
+MNT_DATA="/mnt/a18pc_data"
+
+mkdir -p "$ADDON_ROOT" "$UPDATE_STAGE" "$REPORT_ROOT" "$FEEDBACK_ROOT" \
+         "$PUBLIC_BASE/Updates" "$PUBLIC_BASE/Addons" "$PUBLIC_BASE/Reports" "$PUBLIC_BASE/Feedback" 2>/dev/null || true
+
+compare_version_state() {
+    cur="${1:-0}"
+    cand="${2:-0}"
+    case "$cur" in ''|*[!0-9]*) cur=0 ;; esac
+    case "$cand" in ''|*[!0-9]*) cand=0 ;; esac
+    if [ "$cand" -eq 0 ]; then
+        echo "UNKNOWN"
+    elif [ "$cur" -eq 0 ]; then
+        echo "NEW"
+    elif [ "$cand" -gt "$cur" ]; then
+        echo "UPDATE_AVAILABLE"
+    elif [ "$cand" -eq "$cur" ]; then
+        echo "UP_TO_DATE"
+    else
+        echo "OLDER_VERSION"
+    fi
+}
+
+get_current_version_code() {
+    vc=""
+    sys_part="$(find_sys_part 2>/dev/null || true)"
+    if [ -n "$sys_part" ]; then
+        mkdir -p "$MNT_SYS"
+        if mount -t ext4 -o ro "$sys_part" "$MNT_SYS" 2>/dev/null; then
+            vc="$(sed -n 's/^VERSION_CODE=//p' "$MNT_SYS/a18pc/boot_state" 2>/dev/null | head -n 1 | tr -d '\r\n ')"
+            umount "$MNT_SYS" 2>/dev/null || true
+        fi
+    fi
+    case "$vc" in ''|*[!0-9]*) vc="$OS_VERSION_CODE" ;; esac
+    echo "$vc"
+}
+
+get_log_endpoint() {
+    if [ -f "$LOG_ENDPOINT_CONF" ]; then
+        sed -n '1p' "$LOG_ENDPOINT_CONF" 2>/dev/null | tr -d '\r\n '
+    else
+        echo ""
+    fi
+}
+
+http_fetch() {
+    url="$1"
+    if command -v curl >/dev/null 2>&1; then
+        curl -fsSL --max-time 12 "$url" 2>/dev/null
+    elif command -v wget >/dev/null 2>&1; then
+        wget -qO- --timeout=12 "$url" 2>/dev/null
+    else
+        return 1
+    fi
+}
+
+json_field() {
+    # Extract simple JSON string/number value by key from single/multi-line JSON
+    key="$1"
+    sed -n "s/.*\"${key}\"[[:space:]]*:[[:space:]]*\"\?\([^\",}]*\)\"\?.*/\1/p" | head -n 1 | tr -d '\r'
+}
+
+emit_progress() {
+    echo "PROGRESS|${1}|${2}|${3}"
+}
+
+find_live_source() {
+    mkdir -p "$MNT_SRC"
+    if [ -f "$MNT_SRC/a18pc/system.img" ] || [ -f "$MNT_SRC/a18pc/slot_a/system.img" ]; then
+        echo "$MNT_SRC"
+        return 0
+    fi
+    for dev in /dev/block/sr* /dev/block/vd* /dev/block/sd* /dev/block/nvme*n*p* /dev/sr* /dev/vd* /dev/sd* /dev/nvme*n*p*; do
+        [ -b "$dev" ] || continue
+        for fs in iso9660 ext4 vfat; do
+            if mount -t "$fs" -o ro "$dev" "$MNT_SRC" 2>/dev/null; then
+                if [ -f "$MNT_SRC/a18pc/system.img" ] || [ -f "$MNT_SRC/a18pc/slot_a/system.img" ]; then
+                    echo "$MNT_SRC"
+                    return 0
+                fi
+                umount "$MNT_SRC" 2>/dev/null || true
+            fi
+        done
+    done
+    return 1
+}
+
+find_sys_part() {
+    for dev in /dev/block/vd* /dev/block/sd* /dev/block/nvme*n*p* /dev/vd* /dev/sd* /dev/nvme*n*p*; do
+        [ -b "$dev" ] || continue
+        lbl="$(blkid "$dev" 2>/dev/null | sed -n 's/.*LABEL="\([^"]*\)".*/\1/p')"
+        if [ "$lbl" = "A18PC_SYS" ]; then
+            echo "$dev"
+            return 0
+        fi
+    done
+    return 1
+}
+
+part_path() {
+    disk="$1"
+    num="$2"
+    case "$disk" in
+        *nvme*|*mmcblk*) echo "${disk}p${num}" ;;
+        *) echo "${disk}${num}" ;;
+    esac
+}
+
+list_disks() {
+    for sysd in /sys/block/*; do
+        name="$(basename "$sysd")"
+        case "$name" in
+            loop*|ram*|dm-*|zram*|sr*) continue ;;
+        esac
+        sectors="$(cat "$sysd/size" 2>/dev/null || echo 0)"
+        [ "$sectors" -gt 0 ] 2>/dev/null || continue
+        mb=$(( sectors / 2048 ))
+        dev="/dev/block/$name"
+        [ -b "$dev" ] || dev="/dev/$name"
+        model="$(cat "$sysd/device/model" 2>/dev/null | tr -d '\n\r|' | sed 's/^ *//;s/ *$//' || echo "Disk")"
+        [ -n "$model" ] || model="Virtual/PC Disk"
+        rem="$(cat "$sysd/removable" 2>/dev/null || echo 0)"
+        echo "DISK|${dev}|${mb}MB|${model}|${rem}"
+        for part in "$sysd/${name}"*; do
+            [ -d "$part" ] || continue
+            pname="$(basename "$part")"
+            psec="$(cat "$part/size" 2>/dev/null || echo 0)"
+            pmb=$(( psec / 2048 ))
+            pdev="/dev/block/$pname"
+            [ -b "$pdev" ] || pdev="/dev/$pname"
+            lbl="$(blkid "$pdev" 2>/dev/null | sed -n 's/.*LABEL="\([^"]*\)".*/\1/p' || true)"
+            fstype="$(blkid "$pdev" 2>/dev/null | sed -n 's/.*TYPE="\([^"]*\)".*/\1/p' || true)"
+            echo "PART|${pdev}|${pmb}MB|${fstype:-unformatted}|${lbl:-}"
+        done
+    done
+}
+
+status_info() {
+    slot="live"
+    persist="0"
+    if [ -f /data/.a18pc_boot ]; then
+        slot="$(sed -n 's/^ACTIVE_SLOT=//p' /data/.a18pc_boot)"
+        persist="$(sed -n 's/^DATA_PERSISTENT=//p' /data/.a18pc_boot)"
+    fi
+    echo "OS_VERSION=${OS_VERSION}"
+    echo "KERNEL=$(uname -r)"
+    echo "ACTIVE_SLOT=${slot:-live}"
+    echo "DATA_PERSISTENT=${persist:-0}"
+    sys_part="$(find_sys_part || true)"
+    if [ -n "$sys_part" ]; then
+        echo "SYS_PART=${sys_part}"
+        mkdir -p "$MNT_SYS"
+        if mount -t ext4 -o ro "$sys_part" "$MNT_SYS" 2>/dev/null; then
+            [ -f "$MNT_SYS/a18pc/boot_state" ] && cat "$MNT_SYS/a18pc/boot_state"
+            [ -f "$MNT_SYS/a18pc/slot_a/system.img" ] && echo "SLOT_A_PRESENT=1" || echo "SLOT_A_PRESENT=0"
+            [ -f "$MNT_SYS/a18pc/slot_b/system.img" ] && echo "SLOT_B_PRESENT=1" || echo "SLOT_B_PRESENT=0"
+            umount "$MNT_SYS" 2>/dev/null || true
+        fi
+    else
+        echo "SYS_PART=none"
+        echo "SLOT_A_PRESENT=0"
+        echo "SLOT_B_PRESENT=0"
+    fi
+    # Count reports & feedback
+    rcount="$(find "$REPORT_ROOT" -maxdepth 1 -type f 2>/dev/null | wc -l | tr -d ' ')"
+    fcount="$(find "$FEEDBACK_ROOT" -maxdepth 1 -name '*.json' 2>/dev/null | wc -l | tr -d ' ')"
+    echo "REPORT_COUNT=${rcount:-0}"
+    echo "FEEDBACK_COUNT=${fcount:-0}"
+}
+
+write_grub_cfg() {
+    target_cfg="$1"
+    default_idx="${2:-0}"
+    data_dev_hint="${3:-}"
+    cat << GRUB > "$target_cfg"
+set timeout=5
+set default=${default_idx}
+
+insmod all_video
+insmod gfxmenu
+insmod gfxterm
+insmod png
+set gfxmode=1280x720,1024x768,auto
+set gfxpayload=keep
+
+if [ -f /boot/grub/fonts/unicode.pf2 ]; then
+    loadfont /boot/grub/fonts/unicode.pf2
+fi
+if [ -f /boot/grub/themes/a18pc/menu.pf2 ]; then
+    loadfont /boot/grub/themes/a18pc/menu.pf2
+fi
+if [ -f /boot/grub/themes/a18pc/small.pf2 ]; then
+    loadfont /boot/grub/themes/a18pc/small.pf2
+fi
+
+terminal_output gfxterm
+
+if [ -f /boot/grub/themes/a18pc/theme.txt ]; then
+    set theme=/boot/grub/themes/a18pc/theme.txt
+    export theme
+fi
+
+menuentry "VeeraOS (Desktop - Slot A)" --class android18 {
+    linux /a18pc/slot_a/kernel androidboot.hardware=pc androidboot.selinux=permissive enforcing=0 firmware_class.path=/vendor/firmware console=tty0 loglevel=4 printk.devkmsg=on a18pc.src=a18pc a18pc.slot=a ${data_dev_hint} quiet
+    initrd /a18pc/slot_a/initrd.img
+}
+
+menuentry "VeeraOS (VM / Safe Graphics - Slot A)" --class android18 {
+    linux /a18pc/slot_a/kernel androidboot.hardware=pc androidboot.selinux=permissive enforcing=0 firmware_class.path=/vendor/firmware console=tty0 loglevel=4 printk.devkmsg=on a18pc.src=a18pc a18pc.slot=a ${data_dev_hint} androidboot.softpipe=1 androidboot.nobootanim=1 androidboot.nodexopt=1 androidboot.pc.adb=1
+    initrd /a18pc/slot_a/initrd.img
+}
+
+if [ -f /a18pc/slot_b/system.img ]; then
+menuentry "VeeraOS (Fallback - Slot B)" --class recovery {
+    linux /a18pc/slot_b/kernel androidboot.hardware=pc androidboot.selinux=permissive enforcing=0 firmware_class.path=/vendor/firmware console=tty0 loglevel=4 printk.devkmsg=on a18pc.src=a18pc a18pc.slot=b ${data_dev_hint} androidboot.softpipe=1 androidboot.nobootanim=1 androidboot.nodexopt=1 androidboot.pc.adb=1
+    initrd /a18pc/slot_b/initrd.img
+}
+fi
+
+menuentry "VeeraOS (Debug + Serial - Slot A)" --class settings {
+    linux /a18pc/slot_a/kernel androidboot.hardware=pc androidboot.selinux=permissive enforcing=0 firmware_class.path=/vendor/firmware console=tty0 console=ttyS0,115200 8250.nr_uarts=4 loglevel=7 printk.devkmsg=on a18pc.src=a18pc a18pc.slot=a ${data_dev_hint} androidboot.softpipe=1 androidboot.nobootanim=1 androidboot.nodexopt=1 androidboot.pc.adb=1
+    initrd /a18pc/slot_a/initrd.img
+}
+
+menuentry "VeeraOS Recovery Shell" --class recovery {
+    linux /a18pc/slot_a/kernel androidboot.hardware=pc androidboot.selinux=permissive enforcing=0 console=tty0 console=ttyS0,115200 a18pc.src=a18pc a18pc.slot=a a18pc.shell=1
+    initrd /a18pc/slot_a/initrd.img
+}
+GRUB
+}
+
+do_install() {
+    disk="$1"
+    sys_gib="${2:-10}"
+    if [ -z "$disk" ] || [ ! -b "$disk" ]; then
+        echo "ERROR: Invalid target disk: $disk"
+        exit 1
+    fi
+    bname="$(basename "$disk")"
+    sectors="$(cat "/sys/block/$bname/size" 2>/dev/null || echo 0)"
+    disk_mb=$(( sectors / 2048 ))
+    min_mb=$(( (sys_gib + 2) * 1024 ))
+    if [ "$disk_mb" -lt "$min_mb" ] 2>/dev/null; then
+        echo "ERROR: Target disk $disk is only ${disk_mb}MB (minimum ${min_mb}MB required for ${sys_gib}GiB System + EFI + Data)."
+        exit 1
+    fi
+
+    emit_progress 8 "Preflight" "Checking bootloader assets and live source media..."
+    echo "[1/6] Locating live VeeraOS source media..."
+    for f in BOOTX64.EFI boot.img core.img; do
+        [ -f "$BOOTLOADER_DIR/$f" ] || { echo "ERROR: Missing bootloader asset $BOOTLOADER_DIR/$f"; exit 1; }
+    done
+    src="$(find_live_source)" || { echo "ERROR: Could not find live /a18pc/system.img source!"; exit 1; }
+    src_k="$src/a18pc/kernel"
+    src_i="$src/a18pc/initrd.img"
+    src_s="$src/a18pc/system.img"
+    [ -f "$src_s" ] || src_s="$src/a18pc/slot_a/system.img"
+    [ -f "$src_k" ] || src_k="$src/a18pc/slot_a/kernel"
+    [ -f "$src_i" ] || src_i="$src/a18pc/slot_a/initrd.img"
+    echo "Source: $src_s ($disk_mb MB target disk)"
+
+    emit_progress 22 "Partitioning" "Creating GPT layout on $disk..."
+    echo "[2/6] Partitioning $disk with GPT (BIOS Boot 2M, EFI 512M, System A/B ${sys_gib}G, Data rest)..."
+    umount "${disk}"* 2>/dev/null || true
+    sgdisk --zap-all "$disk"
+    sgdisk --clear --new=1:2048:6143 --typecode=1:EF02 --change-name=1:A18PC_BIOS "$disk"
+    sgdisk --new=2:6144:1054719 --typecode=2:EF00 --change-name=2:A18PC_EFI "$disk"
+    sgdisk --new=3:0:+${sys_gib}G --typecode=3:8300 --change-name=3:A18PC_SYS "$disk"
+    sgdisk --new=4:0:0 --typecode=4:8300 --change-name=4:A18PC_DATA "$disk"
+    sleep 2
+    sync
+
+    p_bios="$(part_path "$disk" 1)"
+    p_efi="$(part_path "$disk" 2)"
+    p_sys="$(part_path "$disk" 3)"
+    p_data="$(part_path "$disk" 4)"
+    echo "Partitions: BIOS=$p_bios EFI=$p_efi SYS=$p_sys DATA=$p_data"
+
+    emit_progress 38 "Formatting" "Formatting EFI (FAT32), System (ext4), and Data (ext4)..."
+    echo "[3/6] Formatting EFI (FAT32 512M), System A/B (ext4), and Data (ext4)..."
+    newfs_msdos -F 32 -c 2 -L A18PC_EFI "$p_efi"
+    mkfs.ext4 -F -L A18PC_SYS "$p_sys"
+    mkfs.ext4 -F -L A18PC_DATA "$p_data"
+
+    emit_progress 55 "Copying OS" "Copying VeeraOS kernel & initramfs to Slot A..."
+    echo "[4/6] Copying VeeraOS into Slot A..."
+    mkdir -p "$MNT_SYS" "$MNT_EFI" "$MNT_DATA"
+    mount -t ext4 -o rw "$p_sys" "$MNT_SYS"
+    mkdir -p "$MNT_SYS/a18pc/slot_a" "$MNT_SYS/a18pc/slot_b" "$MNT_SYS/a18pc/addons" "$MNT_SYS/boot/grub/themes/a18pc" "$MNT_SYS/boot/grub/fonts"
+    cp -f "$src_k" "$MNT_SYS/a18pc/slot_a/kernel"
+    cp -f "$src_i" "$MNT_SYS/a18pc/slot_a/initrd.img"
+    cp -f "$src_k" "$MNT_SYS/a18pc/slot_b/kernel"
+    cp -f "$src_i" "$MNT_SYS/a18pc/slot_b/initrd.img"
+
+    src_bytes="$(stat -c%s "$src_s" 2>/dev/null || ls -l "$src_s" | awk '{print $5}')"
+    src_mb=$(( (src_bytes + 1048575) / 1048576 ))
+    [ "$src_mb" -gt 0 ] 2>/dev/null || src_mb=1
+    dst_s="$MNT_SYS/a18pc/slot_a/system.img"
+    cp -f "$src_s" "$dst_s" &
+    cp_pid=$!
+    while kill -0 "$cp_pid" 2>/dev/null; do
+        dst_bytes="$(stat -c%s "$dst_s" 2>/dev/null || echo 0)"
+        dst_mb=$(( dst_bytes / 1048576 ))
+        cp_pct=$(( dst_mb * 100 / src_mb ))
+        [ "$cp_pct" -gt 100 ] && cp_pct=100
+        ui_pct=$(( 55 + (cp_pct * 22 / 100) ))
+        emit_progress "$ui_pct" "Copying OS" "Copying system.img: ${dst_mb} / ${src_mb} MiB (${cp_pct}%)"
+        sleep 2
+    done
+    wait "$cp_pid" || { echo "ERROR: Failed to copy system.img"; umount "$MNT_SYS" 2>/dev/null || true; exit 1; }
+
+    cat << STATE > "$MNT_SYS/a18pc/boot_state"
+ACTIVE_SLOT=a
+PREV_SLOT=a
+DATA_PART=LABEL=A18PC_DATA
+DATA_DEV=${p_data}
+VERSION=${OS_VERSION}
+INSTALLED_AT=$(date +%Y-%m-%d_%H:%M:%S)
+STATE
+    emit_progress 78 "Verifying Image" "Computing SHA-256 checksums for kernel, initrd & system.img..."
+    (cd "$MNT_SYS/a18pc/slot_a" && sha256sum kernel initrd.img system.img > SHA256SUMS)
+
+    if [ -d "$src/boot/grub/themes/a18pc" ]; then
+        cp -rf "$src/boot/grub/themes/a18pc/." "$MNT_SYS/boot/grub/themes/a18pc/"
+    elif [ -d "$BOOTLOADER_DIR/grub_theme" ]; then
+        cp -rf "$BOOTLOADER_DIR/grub_theme/." "$MNT_SYS/boot/grub/themes/a18pc/"
+    fi
+    if [ -f "$src/boot/grub/fonts/unicode.pf2" ]; then
+        cp -f "$src/boot/grub/fonts/unicode.pf2" "$MNT_SYS/boot/grub/fonts/unicode.pf2"
+    fi
+
+    data_hint="a18pc.data=LABEL=A18PC_DATA"
+    write_grub_cfg "$MNT_SYS/boot/grub/grub.cfg" 0 "$data_hint"
+
+    emit_progress 84 "Bootloader" "Installing standalone UEFI & BIOS GRUB2 bootloaders..."
+    echo "[5/6] Installing standalone UEFI & BIOS GRUB2 bootloaders..."
+    mount -t vfat -o rw "$p_efi" "$MNT_EFI"
+    mkdir -p "$MNT_EFI/EFI/BOOT"
+    cp -f "$BOOTLOADER_DIR/BOOTX64.EFI" "$MNT_EFI/EFI/BOOT/BOOTX64.EFI"
+    umount "$MNT_EFI"
+
+    if ! dd if="$BOOTLOADER_DIR/boot.img" of="$disk" bs=440 count=1 conv=notrunc; then
+        echo "ERROR: Failed to write BIOS MBR boot.img to $disk"
+        umount "$MNT_SYS" 2>/dev/null || true
+        exit 1
+    fi
+    if ! dd if="$BOOTLOADER_DIR/core.img" of="$p_bios" bs=512 conv=notrunc; then
+        echo "ERROR: Failed to write BIOS core.img to $p_bios"
+        umount "$MNT_SYS" 2>/dev/null || true
+        exit 1
+    fi
+
+    emit_progress 95 "Verifying" "Syncing buffers and verifying Slot A..."
+    echo "[6/6] Syncing and verifying installation..."
+    sync
+    ls -lh "$MNT_SYS/a18pc/slot_a/"
+    umount "$MNT_SYS"
+    emit_progress 100 "Complete" "VeeraOS installed successfully to $disk"
+    echo "INSTALL_COMPLETE"
+}
+
+update_check() {
+    cur_code="$(get_current_version_code)"
+    echo "CURRENT_VERSION|${cur_code}|${OS_VERSION}"
+    echo "[update-check] Installed version code: v${cur_code}"
+    echo "[update-check] Scanning local update channels..."
+    found=0
+    for base in "$PUBLIC_BASE/Updates" /sdcard/a18pc_update /sdcard/Download "$UPDATE_STAGE"; do
+        [ -d "$base" ] || continue
+        if [ -f "$base/system.img" ]; then
+            sz="$(ls -lh "$base/system.img" | awk '{print $5}')"
+            c_code="$(sed -n 's/^VERSION_CODE=//p' "$base/update.meta" 2>/dev/null | head -n 1 | tr -d '\r\n ')"
+            c_name="$(sed -n 's/^VERSION=//p' "$base/update.meta" 2>/dev/null | head -n 1 | tr -d '\r')"
+            [ -n "$c_code" ] || c_code=0
+            [ -n "$c_name" ] || c_name="Directory image"
+            state="$(compare_version_state "$cur_code" "$c_code")"
+            echo "UPDATE_PKG|dir|${base}|${sz}|${state}|${c_code}|${c_name}"
+            found=$((found + 1))
+        fi
+        for z in "$base"/*.zip; do
+            [ -f "$z" ] || continue
+            bn="$(basename "$z")"
+            case "$bn" in
+                *update*|*ota*|*veera*|*a18pc*|*Veera*)
+                    sz="$(ls -lh "$z" | awk '{print $5}')"
+                    meta_txt="$(unzip -p "$z" update.meta 2>/dev/null || true)"
+                    c_code="$(printf '%s\n' "$meta_txt" | sed -n 's/^VERSION_CODE=//p' | head -n 1 | tr -d '\r\n ')"
+                    c_name="$(printf '%s\n' "$meta_txt" | sed -n 's/^VERSION=//p' | head -n 1 | tr -d '\r')"
+                    [ -n "$c_code" ] || c_code=0
+                    [ -n "$c_name" ] || c_name="$bn"
+                    state="$(compare_version_state "$cur_code" "$c_code")"
+                    echo "UPDATE_PKG|zip|${z}|${sz}|${state}|${c_code}|${c_name}"
+                    found=$((found + 1))
+                    ;;
+            esac
+        done
+    done
+    if [ "$found" -eq 0 ]; then
+        echo "NO_LOCAL_UPDATES|Place system.img or VeeraOS-update*.zip in /sdcard/VeeraOS/Updates/"
+    fi
+
+    echo "[update-check] Checking SourceForge OTA channel..."
+    if manifest="$(http_fetch "$SF_OTA_MANIFEST_URL")" && [ -n "$manifest" ]; then
+        r_code="$(printf '%s\n' "$manifest" | json_field versionCode)"
+        r_name="$(printf '%s\n' "$manifest" | json_field versionName)"
+        r_size="$(printf '%s\n' "$manifest" | json_field size)"
+        r_url="$(printf '%s\n' "$manifest" | json_field url)"
+        r_notes="$(printf '%s\n' "$manifest" | json_field notes)"
+        r_state="$(compare_version_state "$cur_code" "${r_code:-0}")"
+        echo "REMOTE_OTA|${r_state}|${r_code:-0}|${r_name:-unknown}|${r_size:-?}|${r_url:-}|${r_notes:-}"
+    else
+        echo "REMOTE_OTA_UNAVAILABLE|Could not reach ${SF_OTA_MANIFEST_URL}"
+    fi
+}
+
+do_update_apply() {
+    src_path="$1"
+    force_flag="${2:-}"
+    work_dir="$src_path"
+    cleanup_dir=""
+
+    if [ -f "$src_path" ]; then
+        case "$src_path" in
+            *.zip)
+                emit_progress 15 "Extracting" "Extracting OTA package..."
+                cleanup_dir="$UPDATE_STAGE/unpack_$$"
+                mkdir -p "$cleanup_dir"
+                unzip -o "$src_path" -d "$cleanup_dir" >/dev/null
+                work_dir="$cleanup_dir"
+                ;;
+            *)
+                echo "ERROR: Unsupported update file (use a directory or .zip package): $src_path"
+                exit 1
+                ;;
+        esac
+    fi
+
+    [ -d "$work_dir" ] || { echo "ERROR: Update directory not found: $work_dir"; exit 1; }
+    [ -f "$work_dir/system.img" ] || {
+        [ -n "$cleanup_dir" ] && rm -rf "$cleanup_dir"
+        echo "ERROR: Missing system.img in $work_dir"
+        exit 1
+    }
+
+    cur_code="$(get_current_version_code)"
+    cand_code="$(sed -n 's/^VERSION_CODE=//p' "$work_dir/update.meta" 2>/dev/null | head -n 1 | tr -d '\r\n ')"
+    [ -n "$cand_code" ] || cand_code=0
+    v_state="$(compare_version_state "$cur_code" "$cand_code")"
+    echo "[update] Version check: installed=v${cur_code}, package=v${cand_code} -> ${v_state}"
+    if [ "$v_state" = "OLDER_VERSION" ] && [ "$force_flag" != "force" ]; then
+        [ -n "$cleanup_dir" ] && rm -rf "$cleanup_dir"
+        echo "ERROR: Downgrade blocked (installed v${cur_code} > package v${cand_code}). Re-run with 'force' to override."
+        exit 2
+    fi
+
+    sys_part="$(find_sys_part)" || {
+        [ -n "$cleanup_dir" ] && rm -rf "$cleanup_dir"
+        echo "ERROR: Installed A18PC_SYS partition not found (running Live ISO?)"
+        exit 1
+    }
+
+    mkdir -p "$MNT_SYS"
+    mount -t ext4 -o rw "$sys_part" "$MNT_SYS"
+    cur="$(sed -n 's/^ACTIVE_SLOT=//p' "$MNT_SYS/a18pc/boot_state" 2>/dev/null || echo a)"
+    if [ "$cur" = "a" ]; then next="b"; else next="a"; fi
+
+    emit_progress 35 "Verifying" "Checking package integrity for Slot ${next}..."
+    echo "[update] Current slot=$cur -> writing update into inactive slot=$next"
+    if [ -f "$work_dir/SHA256SUMS" ]; then
+        echo "[update] Verifying SHA256SUMS..."
+        (cd "$work_dir" && sha256sum -c SHA256SUMS) || {
+            umount "$MNT_SYS"
+            [ -n "$cleanup_dir" ] && rm -rf "$cleanup_dir"
+            exit 1
+        }
+    fi
+
+    emit_progress 60 "Applying" "Copying system.img into Slot ${next}..."
+    mkdir -p "$MNT_SYS/a18pc/slot_${next}"
+    cp -f "$work_dir/system.img" "$MNT_SYS/a18pc/slot_${next}/system.img"
+    [ -f "$work_dir/kernel" ] && cp -f "$work_dir/kernel" "$MNT_SYS/a18pc/slot_${next}/kernel"
+    [ -f "$work_dir/initrd.img" ] && cp -f "$work_dir/initrd.img" "$MNT_SYS/a18pc/slot_${next}/initrd.img"
+    p_data="$(sed -n 's/^DATA_PART=//p' "$MNT_SYS/a18pc/boot_state" 2>/dev/null || echo "")"
+    ver="$(sed -n 's/^VERSION=//p' "$work_dir/update.meta" 2>/dev/null || echo "VeeraOS Updated $(date +%Y-%m-%d)")"
+    cat << STATE > "$MNT_SYS/a18pc/boot_state"
+ACTIVE_SLOT=${next}
+PREV_SLOT=${cur}
+DATA_PART=${p_data}
+VERSION=${ver}
+VERSION_CODE=${cand_code}
+UPDATED_AT=$(date +%Y-%m-%d_%H:%M:%S)
+STATE
+    sync
+    umount "$MNT_SYS"
+    [ -n "$cleanup_dir" ] && rm -rf "$cleanup_dir"
+    emit_progress 100 "Complete" "Update applied to Slot ${next}. Reboot to activate."
+    echo "UPDATE_APPLIED slot=${next} version_code=${cand_code} state=${v_state}"
+}
+
+do_update_switch() {
+    target="$1"
+    [ "$target" = "a" ] || [ "$target" = "b" ] || { echo "ERROR: Invalid slot (use a or b)"; exit 1; }
+    sys_part="$(find_sys_part)" || { echo "ERROR: Installed A18PC_SYS partition not found"; exit 1; }
+    mkdir -p "$MNT_SYS"
+    mount -t ext4 -o rw "$sys_part" "$MNT_SYS"
+    if [ ! -f "$MNT_SYS/a18pc/slot_${target}/system.img" ]; then
+        echo "ERROR: Slot ${target} has no system.img installed!"
+        umount "$MNT_SYS"
+        exit 1
+    fi
+    cur="$(sed -n 's/^ACTIVE_SLOT=//p' "$MNT_SYS/a18pc/boot_state" 2>/dev/null || echo a)"
+    p_data="$(sed -n 's/^DATA_PART=//p' "$MNT_SYS/a18pc/boot_state" 2>/dev/null || echo "")"
+    ver="$(sed -n 's/^VERSION=//p' "$MNT_SYS/a18pc/boot_state" 2>/dev/null || echo "$OS_VERSION")"
+    cat << STATE > "$MNT_SYS/a18pc/boot_state"
+ACTIVE_SLOT=${target}
+PREV_SLOT=${cur}
+DATA_PART=${p_data}
+VERSION=${ver}
+STATE
+    sync
+    umount "$MNT_SYS"
+    echo "SLOT_SWITCHED slot=${target}"
+}
+
+do_update_rollback() {
+    sys_part="$(find_sys_part)" || { echo "ERROR: Installed A18PC_SYS partition not found"; exit 1; }
+    mkdir -p "$MNT_SYS"
+    mount -t ext4 -o rw "$sys_part" "$MNT_SYS"
+    cur="$(sed -n 's/^ACTIVE_SLOT=//p' "$MNT_SYS/a18pc/boot_state" 2>/dev/null || echo a)"
+    prev="$(sed -n 's/^PREV_SLOT=//p' "$MNT_SYS/a18pc/boot_state" 2>/dev/null || echo a)"
+    if [ ! -f "$MNT_SYS/a18pc/slot_${prev}/system.img" ]; then
+        echo "ERROR: Previous slot ($prev) has no system.img!"
+        umount "$MNT_SYS"
+        exit 1
+    fi
+    p_data="$(sed -n 's/^DATA_PART=//p' "$MNT_SYS/a18pc/boot_state" 2>/dev/null || echo "")"
+    cat << STATE > "$MNT_SYS/a18pc/boot_state"
+ACTIVE_SLOT=${prev}
+PREV_SLOT=${cur}
+DATA_PART=${p_data}
+VERSION=Rolled back to slot ${prev}
+STATE
+    sync
+    umount "$MNT_SYS"
+    echo "ROLLBACK_OK slot=${prev}"
+}
+
+addon_scan() {
+    echo "[addon-scan] Scanning Downloads and VeeraOS/Addons..."
+    for base in "$PUBLIC_BASE/Addons" /sdcard/Download; do
+        [ -d "$base" ] || continue
+        for f in "$base"/*.apk "$base"/*.zip; do
+            [ -f "$f" ] || continue
+            sz="$(ls -lh "$f" | awk '{print $5}')"
+            bn="$(basename "$f")"
+            id="$(echo "$bn" | sed 's/[^a-zA-Z0-9._-]/_/g')"
+            cand_vc=0
+            case "$bn" in
+                *.zip)
+                    cand_vc="$(unzip -p "$f" addon.meta 2>/dev/null | sed -n 's/^VERSION_CODE=//p' | head -n 1 | tr -d '\r\n ' || true)"
+                    ;;
+            esac
+            [ -n "$cand_vc" ] || cand_vc=0
+            inst_vc=0
+            if [ -f "$ADDON_ROOT/$id/addon.meta" ]; then
+                inst_vc="$(sed -n 's/^VERSION_CODE=//p' "$ADDON_ROOT/$id/addon.meta" 2>/dev/null | head -n 1 | tr -d '\r\n ' || true)"
+                [ -n "$inst_vc" ] || inst_vc=1
+            fi
+            state="$(compare_version_state "$inst_vc" "$cand_vc")"
+            if [ "$inst_vc" -eq 0 ] && [ "$cand_vc" -eq 0 ]; then state="NEW"; fi
+            echo "ADDON_CANDIDATE|${f}|${bn}|${sz}|${state}|${cand_vc}"
+        done
+    done
+    echo "[addon-scan] Checking SourceForge Addons catalog..."
+    if manifest="$(http_fetch "$SF_ADDONS_MANIFEST_URL")" && [ -n "$manifest" ]; then
+        echo "REMOTE_ADDONS_OK|${SF_ADDONS_MANIFEST_URL}"
+        printf '%s\n' "$manifest" | grep -E '"(id|name|versionCode|versionName|url)"' | tr '\n' ' ' | echo "REMOTE_ADDONS_RAW|$(cat)"
+    else
+        echo "REMOTE_ADDONS_UNAVAILABLE|Could not reach ${SF_ADDONS_MANIFEST_URL}"
+    fi
+}
+
+addon_list() {
+    mkdir -p "$ADDON_ROOT"
+    for d in "$ADDON_ROOT"/*; do
+        [ -d "$d" ] || continue
+        id="$(basename "$d")"
+        name="$(sed -n 's/^NAME=//p' "$d/addon.meta" 2>/dev/null || echo "$id")"
+        kind="$(sed -n 's/^KIND=//p' "$d/addon.meta" 2>/dev/null || echo "module")"
+        en="$(sed -n 's/^ENABLED=//p' "$d/addon.meta" 2>/dev/null || echo "1")"
+        pkg="$(sed -n 's/^PACKAGE=//p' "$d/addon.meta" 2>/dev/null || echo "")"
+        fname="$(sed -n 's/^FILE=//p' "$d/addon.meta" 2>/dev/null || echo "")"
+        vc="$(sed -n 's/^VERSION_CODE=//p' "$d/addon.meta" 2>/dev/null || echo "0")"
+        sz="-"
+        [ -n "$fname" ] && [ -f "$d/$fname" ] && sz="$(ls -lh "$d/$fname" | awk '{print $5}')"
+        echo "ADDON|${id}|${name}|${kind}|${en}|${sz}|${pkg}|v${vc}"
+    done
+}
+
+addon_install() {
+    src="$1"
+    force_flag="${2:-}"
+    [ -f "$src" ] || { echo "ERROR: Add-on file not found: $src"; exit 1; }
+    base="$(basename "$src")"
+    id="$(echo "$base" | sed 's/[^a-zA-Z0-9._-]/_/g')"
+    dir="$ADDON_ROOT/$id"
+
+    cand_vc=0
+    case "$base" in
+        *.zip)
+            cand_vc="$(unzip -p "$src" addon.meta 2>/dev/null | sed -n 's/^VERSION_CODE=//p' | head -n 1 | tr -d '\r\n ' || true)"
+            ;;
+    esac
+    [ -n "$cand_vc" ] || cand_vc=0
+    inst_vc=0
+    if [ -f "$dir/addon.meta" ]; then
+        inst_vc="$(sed -n 's/^VERSION_CODE=//p' "$dir/addon.meta" 2>/dev/null | head -n 1 | tr -d '\r\n ' || true)"
+        [ -n "$inst_vc" ] || inst_vc=0
+    fi
+    a_state="$(compare_version_state "$inst_vc" "$cand_vc")"
+    echo "[addon-install] Version check for ${base}: installed=v${inst_vc}, candidate=v${cand_vc} -> ${a_state}"
+    if [ "$a_state" = "OLDER_VERSION" ] && [ "$force_flag" != "force" ]; then
+        echo "ERROR: Add-on downgrade blocked (installed v${inst_vc} > candidate v${cand_vc}). Re-run with 'force' to override."
+        exit 2
+    fi
+
+    mkdir -p "$dir"
+    cp -f "$src" "$dir/$base"
+    kind="module"
+    pkg=""
+    case "$base" in
+        *.apk)
+            kind="apk"
+            before="$(pm list packages -3 2>/dev/null | sort)"
+            pm install -r "$dir/$base"
+            after="$(pm list packages -3 2>/dev/null | sort)"
+            pkg="$(printf '%s\n%s\n' "$before" "$after" | sort | uniq -u | head -n 1 | sed 's/^package://')"
+            if [ -n "$pkg" ]; then
+                pkg_vc="$(dumpsys package "$pkg" 2>/dev/null | sed -n 's/.*versionCode=\([0-9]*\).*/\1/p' | head -n 1)"
+                [ -n "$pkg_vc" ] && cand_vc="$pkg_vc"
+            fi
+            ;;
+        *.zip)
+            kind="zip"
+            mkdir -p "$dir/unpacked"
+            unzip -o "$dir/$base" -d "$dir/unpacked" >/dev/null 2>&1 || true
+            ;;
+    esac
+    cat << META > "$dir/addon.meta"
+NAME=${base}
+KIND=${kind}
+ENABLED=1
+FILE=${base}
+PACKAGE=${pkg}
+VERSION_CODE=${cand_vc}
+INSTALLED_AT=$(date +%Y-%m-%d_%H:%M:%S)
+META
+    echo "ADDON_INSTALLED id=${id} kind=${kind} pkg=${pkg} version_code=${cand_vc} state=${a_state}"
+}
+
+addon_toggle() {
+    id="$1"
+    en="$2"
+    dir="$ADDON_ROOT/$id"
+    [ -f "$dir/addon.meta" ] || { echo "ERROR: Add-on not found: $id"; exit 1; }
+    sed -i "s/^ENABLED=.*/ENABLED=${en}/" "$dir/addon.meta"
+    pkg="$(sed -n 's/^PACKAGE=//p' "$dir/addon.meta" 2>/dev/null || echo "")"
+    if [ -n "$pkg" ]; then
+        if [ "$en" = "1" ]; then
+            pm enable "$pkg" >/dev/null 2>&1 || true
+        else
+            pm disable-user --user 0 "$pkg" >/dev/null 2>&1 || true
+        fi
+    fi
+    echo "ADDON_TOGGLED id=${id} enabled=${en}"
+}
+
+addon_remove() {
+    id="$1"
+    dir="$ADDON_ROOT/$id"
+    [ -d "$dir" ] || { echo "ERROR: Add-on not found: $id"; exit 1; }
+    pkg="$(sed -n 's/^PACKAGE=//p' "$dir/addon.meta" 2>/dev/null || echo "")"
+    if [ -n "$pkg" ]; then
+        pm uninstall "$pkg" >/dev/null 2>&1 || true
+    fi
+    rm -rf "$dir"
+    echo "ADDON_REMOVED id=${id}"
+}
+
+log_tail() {
+    source="${1:-system}"
+    case "$source" in
+        crash)
+            echo "=== Crash Buffer (last 120 lines) ==="
+            logcat -b crash -d -t 120 2>&1 || true
+            ;;
+        kernel)
+            echo "=== Kernel dmesg (last 120 lines) ==="
+            dmesg 2>&1 | tail -n 120 || true
+            ;;
+        installer)
+            echo "=== Last Installer Log ==="
+            if [ -f /data/a18pc/last_install.log ]; then
+                tail -n 120 /data/a18pc/last_install.log
+            else
+                echo "(No saved install log yet.)"
+            fi
+            ;;
+        *)
+            echo "=== System Logcat (last 120 lines) ==="
+            logcat -d -t 120 2>&1 || true
+            ;;
+    esac
+}
+
+report_collect() {
+    ts="$(date +%Y%m%d_%H%M%S)"
+    stage="$REPORT_ROOT/work_${ts}"
+    out_txt="$REPORT_ROOT/veeraos-report-${ts}.txt"
+    out_tgz="$REPORT_ROOT/veeraos-report-${ts}.tar.gz"
+    mkdir -p "$stage" "$PUBLIC_BASE/Reports"
+
+    emit_progress 20 "Collecting" "Gathering VeeraOS system info & properties..."
+    {
+        echo "========================================"
+        echo "VeeraOS System Diagnostic Report"
+        echo "Timestamp : $(date)"
+        echo "OS        : $OS_VERSION"
+        echo "Model     : $(getprop ro.product.model)"
+        echo "Display   : $(getprop ro.build.display.id)"
+        echo "Fingerprint: $(getprop ro.build.fingerprint)"
+        echo "Kernel    : $(uname -a)"
+        echo "Uptime    : $(uptime)"
+        echo "OS Mode   : $(settings get global a18pc_os_mode 2>/dev/null || echo unknown)"
+        echo "Nav Mode  : $(settings get secure navigation_mode 2>/dev/null || echo unknown)"
+        echo "========================================"
+        echo ""
+        echo "--- Boot / Slot Status ---"
+        status_info
+        echo ""
+        echo "--- Disks & Partitions ---"
+        list_disks
+        echo ""
+        echo "--- Storage (df -h) ---"
+        df -h 2>&1 || true
+        echo ""
+        echo "--- Memory (free -m) ---"
+        free -m 2>&1 || true
+        echo ""
+        echo "--- Installed Add-ons ---"
+        addon_list
+        echo ""
+        echo "--- Preinstalled Key Packages ---"
+        pm list packages 2>/dev/null | grep -E "a18pc|chrome|chromium|blue\." | sort || true
+    } > "$stage/summary.txt"
+
+    emit_progress 55 "Logs" "Capturing logcat, crash buffer & kernel dmesg..."
+    logcat -d -t 400 > "$stage/logcat.txt" 2>&1 || true
+    logcat -b crash -d -t 200 > "$stage/crash.txt" 2>&1 || true
+    dmesg | tail -n 250 > "$stage/dmesg.txt" 2>&1 || true
+    getprop > "$stage/props.txt" 2>&1 || true
+
+    cp -f "$stage/summary.txt" "$out_txt"
+    tar -czf "$out_tgz" -C "$REPORT_ROOT" "work_${ts}" 2>/dev/null || true
+    rm -rf "$stage"
+
+    cp -f "$out_txt" "$PUBLIC_BASE/Reports/" 2>/dev/null || true
+    cp -f "$out_tgz" "$PUBLIC_BASE/Reports/" 2>/dev/null || true
+
+    emit_progress 100 "Complete" "System report saved to /sdcard/VeeraOS/Reports/"
+    echo "REPORT_SAVED|$(basename "$out_tgz")|${PUBLIC_BASE}/Reports/$(basename "$out_tgz")"
+    echo "SUMMARY_SAVED|$(basename "$out_txt")|${PUBLIC_BASE}/Reports/$(basename "$out_txt")"
+}
+
+report_list() {
+    mkdir -p "$REPORT_ROOT"
+    for f in $(ls -1t "$REPORT_ROOT"/veeraos-report-*.tar.gz "$REPORT_ROOT"/veeraos-report-*.txt 2>/dev/null | head -n 20); do
+        [ -f "$f" ] || continue
+        sz="$(ls -lh "$f" | awk '{print $5}')"
+        echo "REPORT|$(basename "$f")|${sz}|${f}"
+    done
+}
+
+feedback_save() {
+    payload_file="$1"
+    [ -f "$payload_file" ] || { echo "ERROR: Feedback payload missing"; exit 1; }
+    ts="$(date +%Y%m%d_%H%M%S)"
+    cat="$(sed -n 's/^CATEGORY=//p' "$payload_file" | head -n 1 | tr -d '\r\n')"
+    title="$(sed -n 's/^TITLE=//p' "$payload_file" | head -n 1 | tr -d '\r\n')"
+    attach="$(sed -n 's/^ATTACH_REPORT=//p' "$payload_file" | head -n 1 | tr -d '\r\n')"
+    msg="$(sed -n '/^MESSAGE_BEGIN$/,/^MESSAGE_END$/p' "$payload_file" | sed '1d;$d')"
+
+    report_path=""
+    if [ "$attach" = "1" ]; then
+        report_collect >/dev/null 2>&1 || true
+        report_path="$(ls -1t "$REPORT_ROOT"/veeraos-report-*.tar.gz 2>/dev/null | head -n 1 || true)"
+    fi
+
+    json_esc() {
+        printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g' | tr '\n' ' '
+    }
+
+    out_json="$FEEDBACK_ROOT/feedback-${ts}.json"
+    mkdir -p "$FEEDBACK_ROOT" "$PUBLIC_BASE/Feedback"
+    cat << JSON > "$out_json"
+{
+  "id": "fb_${ts}",
+  "timestamp": "$(date -Iseconds 2>/dev/null || date)",
+  "os": "$(json_esc "$OS_VERSION")",
+  "kernel": "$(json_esc "$(uname -r)")",
+  "category": "$(json_esc "${cat:-Bug}")",
+  "title": "$(json_esc "${title:-Untitled feedback}")",
+  "message": "$(json_esc "$msg")",
+  "attached_report": "$(json_esc "$report_path")"
+}
+JSON
+    cp -f "$out_json" "$PUBLIC_BASE/Feedback/" 2>/dev/null || true
+    echo "FEEDBACK_SAVED|fb_${ts}|${PUBLIC_BASE}/Feedback/$(basename "$out_json")"
+    [ -n "$report_path" ] && echo "ATTACHED_REPORT|${report_path}" || true
+}
+
+feedback_list() {
+    mkdir -p "$FEEDBACK_ROOT"
+    for f in $(ls -1t "$FEEDBACK_ROOT"/feedback-*.json 2>/dev/null | head -n 20); do
+        [ -f "$f" ] || continue
+        id="$(sed -n 's/.*"id": "\([^"]*\)".*/\1/p' "$f" | head -n 1)"
+        ts="$(sed -n 's/.*"timestamp": "\([^"]*\)".*/\1/p' "$f" | head -n 1)"
+        cat="$(sed -n 's/.*"category": "\([^"]*\)".*/\1/p' "$f" | head -n 1)"
+        title="$(sed -n 's/.*"title": "\([^"]*\)".*/\1/p' "$f" | head -n 1)"
+        echo "FEEDBACK|${id}|${ts}|${cat}|${title}|${f}"
+    done
+}
+
+set_log_endpoint() {
+    url="$1"
+    case "$url" in
+        https://*|http://*)
+            url="${url%/}"
+            mkdir -p /data/a18pc
+            printf '%s\n' "$url" > "$LOG_ENDPOINT_CONF"
+            echo "LOG_ENDPOINT_SAVED|${url}"
+            ;;
+        *)
+            echo "ERROR: Endpoint URL must start with https:// or http://"
+            exit 1
+            ;;
+    esac
+}
+
+set_log_consent() {
+    val="${1:-0}"
+    if [ "$val" != "1" ]; then val="0"; fi
+    mkdir -p /data/a18pc
+    printf '%s\n' "$val" > /data/a18pc/log_consent
+    echo "LOG_CONSENT_SAVED|${val}"
+}
+
+json_escape_file() {
+    awk '{
+        gsub(/\\/, "\\\\");
+        gsub(/"/, "\\\"");
+        gsub(/\r/, "");
+        gsub(/\t/, "\\t");
+        if (NR > 1) printf "\\n";
+        printf "%s", $0;
+    }' "$1"
+}
+
+report_push() {
+    consent="$(sed -n '1p' /data/a18pc/log_consent 2>/dev/null | tr -d '\r\n ')"
+    if [ "$consent" != "1" ]; then
+        echo "ERROR: User consent required before sending logs or device details."
+        exit 3
+    fi
+    endpoint="$(get_log_endpoint)"
+    if [ -z "$endpoint" ]; then
+        echo "ERROR: Log Recorder URL not configured. Set it in Logs & Report tab."
+        exit 1
+    fi
+    title="${1:-VeeraOS Diagnostic Report}"
+    ts="$(date +%Y%m%d_%H%M%S)"
+    tmp="/data/a18pc/.push_${ts}"
+    mkdir -p "$tmp"
+    emit_progress 25 "Collecting" "Gathering consented diagnostic data..."
+
+    status_info > "$tmp/ota.txt" 2>&1 || true
+    addon_list > "$tmp/addons.txt" 2>&1 || true
+    logcat -d -t 250 > "$tmp/logcat.txt" 2>&1 || true
+    logcat -b crash -d -t 120 > "$tmp/crash.txt" 2>&1 || true
+    dmesg 2>&1 | tail -n 150 > "$tmp/dmesg.txt" || true
+    {
+        echo "OS: $OS_VERSION (v$OS_VERSION_CODE)"
+        echo "Model: $(getprop ro.product.model)"
+        echo "Display: $(getprop ro.build.display.id)"
+        echo "Kernel: $(uname -a)"
+        echo "Mode: $(settings get global a18pc_os_mode 2>/dev/null || echo unknown)"
+        echo "Uptime: $(uptime)"
+        free -m 2>&1 || true
+    } > "$tmp/summary.txt"
+
+    sev="info"
+    if [ -s "$tmp/crash.txt" ]; then sev="error"; fi
+    mode="$(settings get global a18pc_os_mode 2>/dev/null || echo unknown)"
+    model="$(getprop ro.product.model)"
+    disp="$(getprop ro.build.display.id)"
+    kern="$(uname -r)"
+
+    payload="$tmp/payload.json"
+    {
+        printf '{"source":"report","severity":"%s","osVersion":"%s","versionCode":%s,"buildDisplay":"%s","osMode":"%s","kernel":"%s","deviceModel":"%s","title":"%s","summary":"' \
+            "$sev" "$OS_VERSION" "$OS_VERSION_CODE" "$disp" "$mode" "$kern" "$model" "$(printf '%s' "$title" | sed 's/\\/\\\\/g; s/"/\\"/g')"
+        json_escape_file "$tmp/summary.txt"
+        printf '","otaState":"'
+        json_escape_file "$tmp/ota.txt"
+        printf '","addonsState":"'
+        json_escape_file "$tmp/addons.txt"
+        printf '","crash":"'
+        json_escape_file "$tmp/crash.txt"
+        printf '","logcat":"'
+        json_escape_file "$tmp/logcat.txt"
+        printf '","dmesg":"'
+        json_escape_file "$tmp/dmesg.txt"
+        printf '"}'
+    } > "$payload"
+
+    emit_progress 70 "Uploading" "Pushing report to VeeraOS Log Recorder..."
+    if command -v curl >/dev/null 2>&1; then
+        resp="$(curl -fsSL --max-time 20 -X POST -H "Content-Type: application/json" --data-binary @"$payload" "${endpoint}/api/logs" 2>&1)" || {
+            echo "ERROR: Push failed: $resp"
+            rm -rf "$tmp"
+            exit 1
+        }
+    else
+        echo "ERROR: curl not found on system; report saved locally via report-collect."
+        rm -rf "$tmp"
+        exit 1
+    fi
+    rm -rf "$tmp"
+    rid="$(printf '%s\n' "$resp" | json_field id)"
+    rurl="$(printf '%s\n' "$resp" | json_field url)"
+    emit_progress 100 "Sent" "Report uploaded to Log Recorder"
+    echo "REPORT_PUSHED|${rid}|${rurl}"
+}
+
+case "${1:-}" in
+    list-disks) list_disks ;;
+    status) status_info ;;
+    install)
+        shift
+        rc_file="/data/a18pc/.install_rc"
+        rm -f "$rc_file"
+        mkdir -p /data/a18pc 2>/dev/null || true
+        { ( do_install "$@" ) || echo "$?" > "$rc_file"; } 2>&1 | tee /data/a18pc/last_install.log
+        rc="$(cat "$rc_file" 2>/dev/null || echo 0)"
+        rm -f "$rc_file"
+        exit "$rc"
+        ;;
+    update-check) update_check ;;
+    update-apply) shift; do_update_apply "$@" ;;
+    update-switch) shift; do_update_switch "$@" ;;
+    update-rollback) do_update_rollback ;;
+    addon-scan) addon_scan ;;
+    addon-list) addon_list ;;
+    addon-install) shift; addon_install "$@" ;;
+    addon-toggle) shift; addon_toggle "$@" ;;
+    addon-remove) shift; addon_remove "$@" ;;
+    log-tail) shift; log_tail "$@" ;;
+    report-collect) report_collect ;;
+    report-list) report_list ;;
+    report-push) shift; report_push "$@" ;;
+    set-log-endpoint) shift; set_log_endpoint "$@" ;;
+    set-log-consent) shift; set_log_consent "$@" ;;
+    feedback-save) shift; feedback_save "$@" ;;
+    feedback-list) feedback_list ;;
+    *)
+        echo "Usage: a18pc-installer {list-disks|status|install <disk> [sys_gib]|update-check|update-apply <dir|zip> [force]|update-switch <a|b>|update-rollback|addon-scan|addon-list|addon-install <file> [force]|addon-toggle <id> <0|1>|addon-remove <id>|log-tail <system|crash|kernel|installer>|report-collect|report-list|report-push [title]|set-log-endpoint <url>|set-log-consent <0|1>|feedback-save <file>|feedback-list}"
+        exit 1
+        ;;
+esac

@@ -50,12 +50,20 @@ public final class DesktopSettingsActivity extends Activity {
         theme = PcTheme.of(this);
         ScrollView sv = new ScrollView(this);
         sv.setBackgroundColor(theme.low);
+        sv.setFillViewport(true);
+        FrameLayout centerWrap = new FrameLayout(this);
         LinearLayout root = new LinearLayout(this);
         root.setOrientation(LinearLayout.VERTICAL);
         int pad = PcTheme.dp(this, 22);
-        int topPad = PcConfig.getBarMode(this) == PcConfig.MODE_SINGLE_BAR ? PcTheme.dp(this, 18) : PcTheme.dp(this, 46);
-        root.setPadding(pad, topPad, pad, PcTheme.dp(this, 78));
-        sv.addView(root);
+        boolean stockMode = PcConfig.isStockMode(this);
+        int topPad = PcTheme.dp(this, stockMode ? 18 : 46);
+        int botPad = PcTheme.dp(this, stockMode ? 28 : 88);
+        root.setPadding(pad, topPad, pad, botPad);
+        int screenW = getResources().getDisplayMetrics().widthPixels;
+        int maxW = Math.min(screenW, PcTheme.dp(this, 760));
+        centerWrap.addView(root, new FrameLayout.LayoutParams(
+                maxW, FrameLayout.LayoutParams.WRAP_CONTENT, Gravity.TOP | Gravity.CENTER_HORIZONTAL));
+        sv.addView(centerWrap);
         setContentView(sv);
 
         if ("desktop".equals(page)) renderDesktop(root);
@@ -65,32 +73,104 @@ public final class DesktopSettingsActivity extends Activity {
 
     private void renderMain(LinearLayout root) {
         TextView title = txt("Settings", 24, theme.ink, 500);
-        root.addView(title, lm(0, 0, 0, 14));
+        root.addView(title, lm(0, 0, 0, 10));
+
+        // Live ISO vs Installed Disk status banner
+        TextView banner = txt(readBootModeBanner(), 11.5f, theme.accent, 600);
+        banner.setPadding(PcTheme.dp(this, 14), PcTheme.dp(this, 8), PcTheme.dp(this, 14), PcTheme.dp(this, 8));
+        banner.setBackground(PcTheme.roundedRect(PcTheme.mix(theme.accent, theme.surface, theme.dark ? 0.22f : 0.14f),
+                PcTheme.dp(this, 16), PcTheme.withAlpha(theme.accent, 0x55), PcTheme.dp(this, 1)));
+        root.addView(banner, lm(0, 0, 0, 14));
 
         int curMode = PcConfig.getBarMode(this);
         int curLaunch = PcConfig.getLauncherStyle(this);
         String modeSub = PcConfig.DESKTOP_MODE_NAMES[curMode] + " · " + PcConfig.LAUNCHER_STYLE_NAMES[curLaunch];
 
-        root.addView(groupItem(0, 6, PcIconDrawable.MONITOR, "Desktop & taskbar", modeSub, () -> {
+        boolean stock = PcConfig.isStockMode(this);
+        int totalRows = 15;
+        root.addView(groupItem(0, totalRows, PcIconDrawable.RESIZE, "OS Mode",
+                (stock ? "Stock Mode (Google Pixel OS)" : "Customized Mode (VeeraOS)") + " · Switch any time", () -> {
+                    Intent mi = new Intent(this, ModeChooserActivity.class);
+                    mi.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                    startActivity(mi);
+                }), lm(0, 0, 0, 3));
+        root.addView(groupItem(1, totalRows, PcIconDrawable.MONITOR, "Desktop & taskbar", modeSub, () -> {
             page = "desktop"; render();
         }), lm(0, 0, 0, 3));
-        root.addView(groupItem(1, 6, PcIconDrawable.EDIT_TILES, "Quick Settings", "Wi-Fi, Bluetooth, sound and display", () -> {
+        root.addView(groupItem(2, totalRows, PcIconDrawable.SOUND_SLIDERS, "Quick Settings", "Wi-Fi, Bluetooth, sound and display", () -> {
             startShellAction(PcOverlayService.ACTION_TOGGLE_CONTROL_CENTER);
         }), lm(0, 0, 0, 3));
-        root.addView(groupItem(2, 6, PcIconDrawable.BLUETOOTH, "Connected devices", "Bluetooth and casting", () -> {
+        root.addView(groupItem(3, totalRows, PcIconDrawable.BLUETOOTH, "Connected devices", "Bluetooth and casting", () -> {
             PcOverlayService.launchFreeform(this, new Intent(Settings.ACTION_BLUETOOTH_SETTINGS));
         }), lm(0, 0, 0, 3));
-        root.addView(groupItem(3, 6, PcIconDrawable.WALLPAPER, "Wallpaper & style", "Wallpapers, colors and widgets", () -> {
+        root.addView(groupItem(4, totalRows, PcIconDrawable.WALLPAPER, "Wallpaper & style", "Wallpapers, colors and widgets", () -> {
             page = "wallpaper"; render();
         }), lm(0, 0, 0, 3));
-        root.addView(groupSwitchItem(4, 6, PcIconDrawable.DARK_MODE, "Dark theme",
+        root.addView(groupSwitchItem(5, totalRows, PcIconDrawable.DARK_MODE, "Dark theme",
                 !PcConfig.isLightTheme(this), (b, v) -> {
                     PcConfig.setLightTheme(this, !v);
                     startShellAction(PcOverlayService.ACTION_REBUILD);
                     render();
                 }), lm(0, 0, 0, 3));
-        root.addView(groupItem(5, 6, PcIconDrawable.SETTINGS, "About desktop",
-                "Android 18 Beta 2 PC (DP21.261204.009)", () -> {
+        root.addView(groupSwitchItem(6, totalRows, PcIconDrawable.ASSIST, "Cursor shake to Gemini",
+                PcConfig.getBool(this, PcConfig.KEY_GEMINI_SHAKE, true), (b, v) -> {
+                    PcConfig.putBool(this, PcConfig.KEY_GEMINI_SHAKE, v);
+                    Toast.makeText(this, v ? "Cursor shake to Gemini enabled" : "Cursor shake disabled", Toast.LENGTH_SHORT).show();
+                }), lm(0, 0, 0, 3));
+        final String[] sensLabels = {"Low", "Medium", "High"};
+        int curSens = PcConfig.getInt(this, PcConfig.KEY_GEMINI_SHAKE_SENSITIVITY, 1);
+        if (curSens < 0 || curSens >= sensLabels.length) curSens = 1;
+        final int sensIdx = curSens;
+        root.addView(groupItem(7, totalRows, PcIconDrawable.SOUND_SLIDERS, "Shake sensitivity",
+                sensLabels[sensIdx] + " · Tap to cycle Low / Medium / High", () -> {
+                    int next = (sensIdx + 1) % sensLabels.length;
+                    PcConfig.putInt(this, PcConfig.KEY_GEMINI_SHAKE_SENSITIVITY, next);
+                    Toast.makeText(this, "Shake sensitivity: " + sensLabels[next], Toast.LENGTH_SHORT).show();
+                    render();
+                }), lm(0, 0, 0, 3));
+        final String[] modeLabels = {"Floating card", "Android Assist"};
+        int curShakeMode = PcConfig.getInt(this, PcConfig.KEY_GEMINI_SHAKE_MODE, 0);
+        if (curShakeMode < 0 || curShakeMode >= modeLabels.length) curShakeMode = 0;
+        final int shakeModeIdx = curShakeMode;
+        root.addView(groupItem(8, totalRows, PcIconDrawable.ASSIST, "Shake action",
+                modeLabels[shakeModeIdx] + " · Tap to switch mode", () -> {
+                    int next = (shakeModeIdx + 1) % modeLabels.length;
+                    PcConfig.putInt(this, PcConfig.KEY_GEMINI_SHAKE_MODE, next);
+                    Toast.makeText(this, "Shake action: " + modeLabels[next], Toast.LENGTH_SHORT).show();
+                    render();
+                }), lm(0, 0, 0, 3));
+        root.addView(groupItem(9, totalRows, PcIconDrawable.KEYBOARD, "Keyboard shortcuts",
+                "Super, Ctrl+Esc, Alt+Tab, Super+D & more", this::showShortcutsDialog), lm(0, 0, 0, 3));
+        root.addView(groupItem(10, totalRows, PcIconDrawable.REFRESH, "Installer, Updates & Add-ons",
+                "Install VeeraOS to disk, manage A/B slots & add-ons", () -> {
+                    Intent ii = new Intent(this, InstallerActivity.class);
+                    ii.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                    startActivity(ii);
+                }), lm(0, 0, 0, 3));
+        root.addView(groupItem(11, totalRows, PcIconDrawable.FILE, "Logs, System Report & Feedback",
+                "Collect diagnostics, inspect logs & report issues", () -> {
+                    Intent ri = new Intent(this, InstallerActivity.class);
+                    ri.putExtra("page", "logs");
+                    ri.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                    startActivity(ri);
+                }), lm(0, 0, 0, 3));
+        root.addView(groupItem(12, totalRows, PcIconDrawable.BELL, "VeeraOS Beta Notice",
+                "Why Android 17 logos may appear in Android 18 Beta 2", () -> {
+                    Intent bi = new Intent(this, BetaNoticeActivity.class);
+                    bi.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP);
+                    startActivity(bi);
+                }), lm(0, 0, 0, 3));
+        root.addView(groupItem(13, totalRows, PcIconDrawable.TRASH, "Reset desktop layout",
+                "Restore default icons, widget position & Standard bar", () -> {
+                    PcConfig.putString(this, PcConfig.KEY_DESKTOP_SHORTCUTS, null);
+                    PcConfig.putInt(this, PcConfig.KEY_WIDGET_X, -1);
+                    PcConfig.putInt(this, PcConfig.KEY_WIDGET_Y, -1);
+                    PcConfig.setBarMode(this, PcConfig.MODE_STANDARD);
+                    startShellAction(PcOverlayService.ACTION_REBUILD);
+                    Toast.makeText(this, "Desktop layout reset to defaults", Toast.LENGTH_SHORT).show();
+                }), lm(0, 0, 0, 3));
+        root.addView(groupItem(14, totalRows, PcIconDrawable.SETTINGS, "About desktop",
+                android.os.Build.MODEL + " · " + android.os.Build.DISPLAY, () -> {
                     PcOverlayService.launchFreeform(this, new Intent(Settings.ACTION_DEVICE_INFO_SETTINGS));
                 }), lm(0, 0, 0, 14));
 
@@ -200,7 +280,7 @@ public final class DesktopSettingsActivity extends Activity {
         LinearLayout row = new LinearLayout(this);
         row.setOrientation(LinearLayout.HORIZONTAL);
         int cur = PcConfig.getWallpaperIndex(this);
-        String[] names = {"Blue iris", "Golden Gate"};
+        String[] names = {"Blue iris", "Veera Rose"};
         for (int i = 0; i < 2; i++) {
             final int idx = i;
             LinearLayout card = new LinearLayout(this);
@@ -240,7 +320,7 @@ public final class DesktopSettingsActivity extends Activity {
                     startShellAction(PcOverlayService.ACTION_REBUILD);
                     render();
                 }), lm(0, 0, 0, 3));
-        root.addView(groupSwitchItem(1, 4, PcIconDrawable.NIGHT_LIGHT, "Night Light",
+        if (SystemState.hasNightLight(this)) root.addView(groupSwitchItem(1, 4, PcIconDrawable.NIGHT_LIGHT, "Night Light",
                 PcConfig.isNightLight(this), (b, v) -> {
                     PcConfig.setNightLight(this, v);
                     startShellAction(PcOverlayService.ACTION_REBUILD);
@@ -354,6 +434,41 @@ public final class DesktopSettingsActivity extends Activity {
                 LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
         lp.setMargins(PcTheme.dp(this, l), PcTheme.dp(this, t), PcTheme.dp(this, r), PcTheme.dp(this, b));
         return lp;
+    }
+
+    private String readBootModeBanner() {
+        String slot = "live";
+        boolean persist = false;
+        try (java.io.BufferedReader br = new java.io.BufferedReader(new java.io.FileReader("/data/.a18pc_boot"))) {
+            String line;
+            while ((line = br.readLine()) != null) {
+                if (line.startsWith("ACTIVE_SLOT=")) slot = line.substring(12).trim();
+                else if (line.startsWith("DATA_PERSISTENT=")) persist = "1".equals(line.substring(16).trim());
+            }
+        } catch (Throwable ignored) {}
+        if ("live".equals(slot)) {
+            return "LIVE ISO MODE · Temporary storage — use OS Installer to save VeeraOS to disk";
+        }
+        return "INSTALLED DISK · Active Slot " + slot.toUpperCase()
+                + (persist ? " · Persistent ext4 storage" : " · Temporary storage");
+    }
+
+    private void showShortcutsDialog() {
+        new android.app.AlertDialog.Builder(this)
+                .setTitle("VeeraOS Keyboard Shortcuts")
+                .setMessage(
+                        "• Super / Win (tap)  —  Open App Launcher\n"
+                        + "• Ctrl + Esc  —  Open App Launcher\n"
+                        + "• Alt + Tab  —  Switch windows (Recents)\n"
+                        + "• Super + D  —  Show Desktop\n"
+                        + "• Super + A  —  Toggle Control Center\n"
+                        + "• Super + N  —  Toggle Notifications\n"
+                        + "• Super / Ctrl + Space  —  Universal Search\n"
+                        + "• Super + L  —  Lock screen\n"
+                        + "• Super + I  —  Desktop Settings\n"
+                        + "• Shake cursor L↔R  —  Launch Gemini Assistant")
+                .setPositiveButton("Close", null)
+                .show();
     }
 
     private void startShellAction(String action) {

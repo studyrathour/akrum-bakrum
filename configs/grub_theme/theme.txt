@@ -1,33 +1,58 @@
+# Orbit | Android 18 for GRUB 2 | 1280x720
 title-text: ""
-desktop-image: "background.png"
-desktop-color: "#0A1A1D"
-terminal-font: "Fixed Regular 13"
-terminal-left: "0"
-terminal-top: "0"
-terminal-width: "100%"
-terminal-height: "100%"
-
+desktop-image: "orbit.png"
+desktop-color: "#060b0f"
+terminal-font: "Unifont Regular 16"
+terminal-left: "8%"
+terminal-top: "10%"
+terminal-width: "84%"
+terminal-height: "80%"
 + boot_menu {
-    left = 210
-    top = 272
-    width = 860
-    height = 285
-    item_font = "DejaVu Sans Bold 16"
-    item_color = "#DCE9EC"
-    selected_item_color = "#FFFFFF"
-    item_height = 42
-    item_padding = 12
-    item_spacing = 6
-    selected_item_pixmap_style = "select_*.png"
+  left = 115
+  top = 220
+  width = 505
+  height = 390
+  item_font = "Orbit Regular 19"
+  item_color = "#edf5f7"
+  selected_item_font = "Orbit Regular 19"
+  selected_item_color = "#07271b"
+  selected_item_pixmap_style = "focus_*.png"
+  item_height = 46
+  item_padding = 0
+  item_spacing = 8
+  icon_width = 28
+  icon_height = 28
+  item_icon_space = 14
+  scrollbar = true
+  scrollbar_slice = "center"
+  scrollbar_width = 3
+  scrollbar_left_pad = 13
+  scrollbar_frame = "rail_*.png"
+  scrollbar_thumb = "thumb_*.png"
 }
-
 + label {
-    id = "__timeout__"
-    left = 210
-    top = 564
-    width = 860
-    height = 22
-    align = "center"
-    text = "Booting automatically in %d seconds..."
-    color = "#B1CBD0"
+  id = "__timeout__"
+  left = 733
+  top = 644
+  width = 207
+  height = 26
+  font = "Orbit Regular 15"
+  color = "#d6e6eb"
+  align = "right"
+  text = "Booting in %d s"
+}
++ progress_bar {
+  id = "__timeout__"
+  left = 959
+  top = 637
+  width = 206
+  height = 40
+  bar_style = "track_*.png"
+  highlight_style = "elapsed_*.png"
+  highlight_overlay = true
+  show_text = false
+  text = ""
+  bg_color = "#243538"
+  fg_color = "#66efa3"
+  border_color = "#243538"
 }

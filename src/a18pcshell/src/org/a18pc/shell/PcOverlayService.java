@@ -11,7 +11,6 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.pm.PackageManager;
-import android.content.pm.ResolveInfo;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
 import android.graphics.Rect;
@@ -58,14 +57,41 @@ public final class PcOverlayService extends Service {
     public static final String ACTION_TOGGLE_SEARCH = "org.a18pc.shell.ACTION_TOGGLE_SEARCH";
     public static final String ACTION_CLOSE_ALL = "org.a18pc.shell.ACTION_CLOSE_ALL";
     public static final String ACTION_REBUILD = "org.a18pc.shell.ACTION_REBUILD";
+    public static final String ACTION_MODE_STOCK = "org.a18pc.shell.ACTION_MODE_STOCK";
+    public static final String ACTION_MODE_CUSTOM = "org.a18pc.shell.ACTION_MODE_CUSTOM";
 
     private static final String CHANNEL_ID = "a18pc_shell_fg";
 
     private static PcOverlayService sInstance;
+    // Always keep bars and popups permanently hosted in WindowManager so opening
+    // or closing apps never destroys, flashes, or refreshes the taskbar or top bar.
+    static void attachDesktop(FrameLayout root) {
+        // Intentionally no-op: bars stay mounted in WindowManager across app transitions.
+    }
+
+    static void detachDesktop(FrameLayout root) {
+        // Intentionally no-op: bars stay mounted in WindowManager across app transitions.
+    }
 
     private WindowManager wm;
     private final IdentityHashMap<View, WindowManager> viewWms = new IdentityHashMap<>();
     private final Handler handler = new Handler(Looper.getMainLooper());
+
+    private final AppCatalog catalog = new AppCatalog();
+    private final BroadcastReceiver packages = new BroadcastReceiver() {
+        @Override public void onReceive(Context context, Intent intent) {
+            refreshCatalog();
+        }
+    };
+
+    private void refreshCatalog() {
+        catalog.refresh(this, () -> {
+            if (bottomBarView == null) rebuildBars();
+            else refreshTaskbarSlots();
+            if (startView instanceof StartMenuView) ((StartMenuView) startView).updateApps(catalog);
+            if (searchView instanceof UniversalSearchView) ((UniversalSearchView) searchView).updateApps(catalog);
+        });
+    }
 
     private View topBarView;
     private View bottomBarView;
@@ -75,11 +101,46 @@ public final class PcOverlayService extends Service {
     private View controlCenterView;
     private View notifView;
     private View searchView;
+    private LinearLayout navGroup;
+    private View navSpacer;
+    private LinearLayout barIconsGroup;
     private boolean dockTemporarilyShown = false;
+    private boolean barsCollapsed;
+
+    private TaskTracker.Snapshot lastTasks = new TaskTracker.Snapshot("", true);
+    private final java.util.Map<String, View> barDots = new java.util.HashMap<>();
+    private final java.util.List<String> renderedBarKey = new ArrayList<>();
+
+    private final Runnable taskTick = new Runnable() {
+        @Override public void run() {
+            TaskTracker.Snapshot snap = TaskTracker.poll(PcOverlayService.this);
+            if (!snap.sameAs(lastTasks)) {
+                lastTasks = snap;
+                applyTaskState();
+            }
+            handler.postDelayed(this, 1200L);
+        }
+    };
 
     private TextView timeTv;
     private TextView dateTv;
     private TextView batTv;
+    private View batteryPill;
+    private ImageView networkIcon;
+    private ImageView volumeIcon;
+    private int networkTint;
+    private final android.net.ConnectivityManager.NetworkCallback connectivity = new android.net.ConnectivityManager.NetworkCallback() {
+        @Override public void onCapabilitiesChanged(android.net.Network n, android.net.NetworkCapabilities caps) { updateConnection(); }
+        @Override public void onLost(android.net.Network n) { updateConnection(); }
+    };
+
+    private void updateConnection() {
+        handler.post(() -> {
+            updateTray();
+            if (controlCenterView instanceof ControlCenterView) ((ControlCenterView) controlCenterView).refreshRadios();
+        });
+    }
+
     private TextView dockAppTv;
     private View bellDot;
     private LinearLayout statusPill;
@@ -91,12 +152,37 @@ public final class PcOverlayService extends Service {
         }
     };
 
+    private int lastBarConfigKey;
+
+    private boolean shouldShowBarNavButtons() {
+        return !lastTasks.onDesktop && PcConfig.getNavMode(this) == 0;
+    }
+
+    private int barConfigKey() {
+        return java.util.Objects.hash(
+                PcConfig.getBarMode(this),
+                PcConfig.isLightTheme(this),
+                PcConfig.getPalette(this),
+                PcConfig.getTaskbarScale(this),
+                PcConfig.isDockAutoHide(this),
+                PcConfig.getLauncherStyle(this),
+                PcConfig.getNavMode(this));
+    }
+
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
             String a = intent.getAction();
-            if (PcConfig.ACTION_CONFIG_CHANGED.equals(a)) {
-                closePopups();
-                rebuildBars();
+            if (Intent.ACTION_BATTERY_CHANGED.equals(a)) {
+                updateTray();
+            } else if (PcConfig.ACTION_CONFIG_CHANGED.equals(a)) {
+                int key = barConfigKey();
+                if (key != lastBarConfigKey || bottomBarView == null) {
+                    lastBarConfigKey = key;
+                    closePopups();
+                    rebuildBars();
+                } else {
+                    refreshTaskbarSlots();
+                }
             } else if (PcNotificationListenerService.ACTION_NOTIFICATIONS_UPDATED.equals(a)) {
                 updateTray();
                 if (notifView instanceof NotificationsPanelView) {
@@ -114,20 +200,30 @@ public final class PcOverlayService extends Service {
         startForegroundSafe();
 
         IntentFilter f = new IntentFilter();
+        f.addAction(Intent.ACTION_BATTERY_CHANGED);
         f.addAction(PcConfig.ACTION_CONFIG_CHANGED);
+        getSystemService(android.net.ConnectivityManager.class).registerDefaultNetworkCallback(connectivity);
         f.addAction(PcNotificationListenerService.ACTION_NOTIFICATIONS_UPDATED);
         registerReceiver(receiver, f, Context.RECEIVER_NOT_EXPORTED);
 
+        IntentFilter changes = new IntentFilter(Intent.ACTION_PACKAGE_ADDED);
+        changes.addAction(Intent.ACTION_PACKAGE_REMOVED);
+        changes.addAction(Intent.ACTION_PACKAGE_CHANGED);
+        changes.addDataScheme("package");
+        registerReceiver(packages, changes, Context.RECEIVER_NOT_EXPORTED);
+        lastTasks = TaskTracker.poll(this);
+        refreshCatalog();
         rebuildBars();
+        geminiTrigger = new GeminiAssistantTrigger(this);
+        geminiTrigger.start();
         handler.postDelayed(clockTick, 30_000L);
+        handler.postDelayed(taskTick, 1200L);
     }
+
+    private GeminiAssistantTrigger geminiTrigger;
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
-        if (!Settings.canDrawOverlays(this) && !PcAccessibilityService.isConnected()) {
-            stopSelf();
-            return START_NOT_STICKY;
-        }
         String action = intent != null ? intent.getAction() : null;
         if (ACTION_TOGGLE_START.equals(action)) toggleStart();
         else if (ACTION_TOGGLE_CONTROL_CENTER.equals(action)) toggleControlCenter();
@@ -135,14 +231,29 @@ public final class PcOverlayService extends Service {
         else if (ACTION_TOGGLE_SEARCH.equals(action)) toggleSearch();
         else if (ACTION_CLOSE_ALL.equals(action)) closePopups();
         else if (ACTION_REBUILD.equals(action)) { closePopups(); rebuildBars(); }
+        else if (ACTION_MODE_STOCK.equals(action)) {
+            PcConfig.putBool(this, PcConfig.KEY_OVERLAY_BARS_ENABLED, false);
+            closePopups();
+            removeBars();
+            updateForegroundNotification(true);
+        } else if (ACTION_MODE_CUSTOM.equals(action)) {
+            PcConfig.putBool(this, PcConfig.KEY_OVERLAY_BARS_ENABLED, true);
+            closePopups();
+            updateForegroundNotification(false);
+            rebuildBars();
+        }
         return START_STICKY;
     }
 
     @Override
     public void onDestroy() {
         super.onDestroy();
+        if (geminiTrigger != null) geminiTrigger.stop();
         if (sInstance == this) sInstance = null;
-        handler.removeCallbacks(clockTick);
+        handler.removeCallbacksAndMessages(null);
+        getSystemService(android.net.ConnectivityManager.class).unregisterNetworkCallback(connectivity);
+        try { unregisterReceiver(packages); } catch (Throwable ignored) {}
+        catalog.close();
         try { unregisterReceiver(receiver); } catch (Throwable ignored) {}
         closePopups();
         removeBars();
@@ -153,6 +264,11 @@ public final class PcOverlayService extends Service {
         if (svc == null) return;
         svc.handler.post(() -> {
             if (svc.dockAppTv != null) svc.dockAppTv.setText(PcAccessibilityService.activeAppLabel());
+            TaskTracker.Snapshot snap = TaskTracker.poll(svc);
+            if (!snap.sameAs(svc.lastTasks)) {
+                svc.lastTasks = snap;
+                svc.applyTaskState();
+            }
         });
     }
 
@@ -162,7 +278,30 @@ public final class PcOverlayService extends Service {
         removeViewSafe(topBarView); topBarView = null;
         removeViewSafe(bottomBarView); bottomBarView = null;
         removeViewSafe(revealHotspotView); revealHotspotView = null;
-        timeTv = null; dateTv = null; batTv = null; dockAppTv = null; bellDot = null; statusPill = null;
+        timeTv = null; dateTv = null; batTv = null; dockAppTv = null; bellDot = null; statusPill = null; volumeIcon = null;
+        navGroup = null; navSpacer = null; barIconsGroup = null;
+        barDots.clear(); renderedBarKey.clear();
+    }
+
+    private Notification buildForegroundNotification(boolean stock) {
+        Intent switchIntent = new Intent(this, ModeChooserActivity.class);
+        switchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        android.app.PendingIntent pi = android.app.PendingIntent.getActivity(
+                this, 0, switchIntent, android.app.PendingIntent.FLAG_UPDATE_CURRENT | android.app.PendingIntent.FLAG_IMMUTABLE);
+        return new Notification.Builder(this, CHANNEL_ID)
+                .setContentTitle(stock ? "Stock Mode (Google Pixel OS)" : getString(R.string.app_name))
+                .setContentText(stock ? "Tap to switch back to Customized Mode" : "Tap to switch OS mode")
+                .setSmallIcon(android.R.drawable.sym_def_app_icon)
+                .setContentIntent(pi)
+                .setOngoing(true)
+                .build();
+    }
+
+    private void updateForegroundNotification(boolean stock) {
+        try {
+            NotificationManager nm = (NotificationManager) getSystemService(Context.NOTIFICATION_SERVICE);
+            if (nm != null) nm.notify(1018, buildForegroundNotification(stock));
+        } catch (Throwable ignored) {}
     }
 
     private void startForegroundSafe() {
@@ -174,24 +313,33 @@ public final class PcOverlayService extends Service {
                         NotificationManager.IMPORTANCE_MIN);
                 nm.createNotificationChannel(ch);
             }
-            Notification n = new Notification.Builder(this, CHANNEL_ID)
-                    .setContentTitle(getString(R.string.app_name))
-                    .setContentText(getString(R.string.notification_running))
-                    .setSmallIcon(android.R.drawable.sym_def_app_icon)
-                    .setOngoing(true)
-                    .build();
-            startForeground(1018, n);
+            startForeground(1018, buildForegroundNotification(PcConfig.isStockMode(this)));
         } catch (Throwable ignored) {}
     }
 
     private void rebuildBars() {
+        lastBarConfigKey = barConfigKey();
         removeBars();
-        if (!Settings.canDrawOverlays(this) && !PcAccessibilityService.isConnected()) return;
+        if (!catalog.ready || (!Settings.canDrawOverlays(this) && !PcAccessibilityService.isConnected())) return;
         if (!PcConfig.getBool(this, PcConfig.KEY_OVERLAY_BARS_ENABLED, true)) return;
 
         int mode = PcConfig.getBarMode(this);
         PcTheme theme = PcTheme.of(this);
         DisplayMetrics dm = getResources().getDisplayMetrics();
+
+        if (lastTasks.onDesktop) barsCollapsed = false;
+        if (barsCollapsed) {
+            View reveal = navigationButton(PcIconDrawable.CHEVRON_DOWN, "Show desktop bars", theme, v -> {
+                barsCollapsed = false;
+                rebuildBars();
+            });
+            reveal.setRotation(180);
+            reveal.setBackground(PcTheme.roundedRect(theme.taskBg, PcTheme.dp(this, 10)));
+            revealHotspotView = reveal;
+            addViewSafe(reveal, overlayParams(PcTheme.dp(this, 38), PcTheme.dp(this, 22),
+                    Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, 0, false));
+            return;
+        }
 
         // TOP BAR
         if (mode == PcConfig.MODE_STANDARD) {
@@ -238,7 +386,7 @@ public final class PcOverlayService extends Service {
         top.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
 
         // Right: Desktop tools + Bell + Status (Wi-Fi + Battery pill)
-        top.addView(trayIconBtn(PcIconDrawable.DESKTOP_TOOLS, 0xFFFFFFFF, 33, 27, this::showDesktopToolsMenu));
+        top.addView(trayIconBtn(PcIconDrawable.MONITOR, 0xFFFFFFFF, 33, 27, this::showDesktopToolsMenu));
         top.addView(buildBellBtn(0xFFFFFFFF, 33, 27));
         top.addView(buildStatusPill(theme, 0xFFFFFFFF, false));
 
@@ -309,6 +457,13 @@ public final class PcOverlayService extends Service {
         parent.addView(tv);
     }
 
+    private View navigationButton(int icon, String description, PcTheme theme, View.OnClickListener click) {
+        View view = trayIconBtn(icon, theme.ink, 36, 40, click);
+        view.setContentDescription(description);
+        view.setTooltipText(description);
+        return view;
+    }
+
     private void buildBottomBar(PcTheme theme, int mode, DisplayMetrics dm) {
         boolean dock = (mode == PcConfig.MODE_DOCK);
         boolean single = (mode == PcConfig.MODE_SINGLE_BAR);
@@ -326,9 +481,29 @@ public final class PcOverlayService extends Service {
                 dock ? 0x1AFFFFFF : Color.TRANSPARENT, dock ? PcTheme.dp(this, 1) : 0));
         if (dock && !PcConfig.isSoftpipe()) bot.setElevation(PcTheme.dp(this, 10));
 
+        // Always keep Back / Desktop / Hide buttons mounted; toggle visibility in-place (zero bar rebuild!)
+        navGroup = new LinearLayout(this);
+        navGroup.setOrientation(LinearLayout.HORIZONTAL);
+        navGroup.setGravity(Gravity.CENTER_VERTICAL);
+        navGroup.addView(navigationButton(PcIconDrawable.NAV_BACK, "Back", theme, v -> {
+            if (scrimView != null || startView != null) closePopups();
+            else performAction("back");
+        }));
+        navGroup.addView(navigationButton(PcIconDrawable.HOME_ICON, "Show desktop", theme, v -> {
+            closePopups();
+            performAction("home");
+        }));
+        navGroup.addView(navigationButton(PcIconDrawable.CHEVRON_DOWN, "Hide desktop bars", theme, v -> {
+            closePopups();
+            barsCollapsed = true;
+            rebuildBars();
+        }));
+        navGroup.setVisibility(shouldShowBarNavButtons() ? View.VISIBLE : View.GONE);
+        bot.addView(navGroup);
+
         if (!dock) bot.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
 
-        // 1. White circular Start button with exact 4-dot Google Start mark!
+        // 1. White circular Start button with exact 4-dot Google Start mark
         FrameLayout startBtn = new FrameLayout(this);
         boolean startOpen = (startView != null);
         startBtn.setBackground(PcTheme.roundedRect(0xFFFFFFFF, iconS / 2f,
@@ -337,35 +512,27 @@ public final class PcOverlayService extends Service {
         siv.setImageDrawable(new GoogleStartIconDrawable());
         int sis = Math.round(iconS * 0.64f);
         startBtn.addView(siv, new FrameLayout.LayoutParams(sis, sis, Gravity.CENTER));
+        startBtn.setContentDescription("Start");
         startBtn.setOnClickListener(v -> toggleStart());
         bot.addView(startBtn, barIconLp(iconS, 0));
 
-        // 2. Universal Search key circle
+        // 2. Universal Search key circle (Pixel-Search.svg)
         FrameLayout findBtn = new FrameLayout(this);
         findBtn.setBackground(PcTheme.roundedRect(theme.keyBg, iconS / 2f));
         ImageView fiv = new ImageView(this);
-        fiv.setImageDrawable(new PcIconDrawable(PcIconDrawable.SEARCH, theme.keyInk));
-        int fis = Math.round(iconS * 0.50f);
+        fiv.setImageDrawable(new PixelSearchIconDrawable());
+        int fis = Math.round(iconS * 0.56f);
         findBtn.addView(fiv, new FrameLayout.LayoutParams(fis, fis, Gravity.CENTER));
+        findBtn.setContentDescription("Search");
         findBtn.setOnClickListener(v -> toggleSearch());
         bot.addView(findBtn, barIconLp(iconS, gap));
 
-        // 3. Pinned real Android apps
-        List<AppIcon> apps = loadTaskbarApps();
-        for (AppIcon ai : apps) {
-            FrameLayout wrap = new FrameLayout(this);
-            ImageView iv = new ImageView(this);
-            iv.setImageDrawable(ai.icon);
-            wrap.addView(iv, new FrameLayout.LayoutParams(iconS, iconS, Gravity.CENTER));
-            wrap.setOnClickListener(v -> {
-                closePopups();
-                try {
-                    Intent i = getPackageManager().getLaunchIntentForPackage(ai.pkg);
-                    if (i != null) launchFreeform(this, i);
-                } catch (Throwable ignored) {}
-            });
-            bot.addView(wrap, barIconLp(iconS, gap));
-        }
+        // 3. Dynamic container for pinned + unpinned running/minimized apps
+        barIconsGroup = new LinearLayout(this);
+        barIconsGroup.setOrientation(LinearLayout.HORIZONTAL);
+        barIconsGroup.setGravity(Gravity.CENTER_VERTICAL);
+        bot.addView(barIconsGroup, new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.MATCH_PARENT));
 
         // 4. Desktop & taskbar Monitor button
         FrameLayout modeBtn = new FrameLayout(this);
@@ -373,6 +540,7 @@ public final class PcOverlayService extends Service {
         moiv.setImageDrawable(new PcIconDrawable(PcIconDrawable.MONITOR, theme.ink));
         int mis = Math.round(iconS * 0.52f);
         modeBtn.addView(moiv, new FrameLayout.LayoutParams(mis, mis, Gravity.CENTER));
+        modeBtn.setTooltipText("Desktop & taskbar");
         modeBtn.setOnClickListener(v -> {
             closePopups();
             Intent i = new Intent(this, DesktopSettingsActivity.class);
@@ -383,9 +551,12 @@ public final class PcOverlayService extends Service {
 
         if (!dock) {
             bot.addView(new View(this), new LinearLayout.LayoutParams(0, 1, 1f));
+            navSpacer = new View(this);
+            navSpacer.setVisibility(shouldShowBarNavButtons() ? View.VISIBLE : View.GONE);
+            bot.addView(navSpacer, new LinearLayout.LayoutParams(PcTheme.dp(this, 108), 1));
         }
 
-        // Single Bar: embed Bell + Status pill + stacked clock on bottom-right!
+        // Single Bar: embed Bell + Status pill + stacked clock on bottom-right
         if (single) {
             LinearLayout tray = new LinearLayout(this);
             tray.setOrientation(LinearLayout.HORIZONTAL);
@@ -406,14 +577,313 @@ public final class PcOverlayService extends Service {
             bot.addView(tray);
         }
 
-        int dockCount = 3 + apps.size(); // Start + Search + pinned apps + Monitor
-        int explicitDockW = Math.min(dm.widthPixels - PcTheme.dp(this, 32),
-                dockCount * iconS + (dockCount - 1) * gap + PcTheme.dp(this, 28));
-        int barW = dock ? explicitDockW : WindowManager.LayoutParams.MATCH_PARENT;
-        int bottomGap = dock ? PcTheme.dp(this, 11) : 0;
         bottomBarView = bot;
+        int barW = dock ? WindowManager.LayoutParams.WRAP_CONTENT : WindowManager.LayoutParams.MATCH_PARENT;
+        int bottomGap = dock ? PcTheme.dp(this, 11) : 0;
         addViewSafe(bottomBarView, overlayParams(barW, barH,
                 Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL, 0, bottomGap, false));
+        refreshTaskbarSlots();
+    }
+
+    private void applyTaskState() {
+        if (lastTasks.onDesktop && barsCollapsed) {
+            barsCollapsed = false;
+            rebuildBars();
+            return;
+        }
+        boolean navChanged = false;
+        if (navGroup != null) {
+            int want = shouldShowBarNavButtons() ? View.VISIBLE : View.GONE;
+            if (navGroup.getVisibility() != want) {
+                navGroup.setVisibility(want);
+                if (navSpacer != null) navSpacer.setVisibility(want);
+                navChanged = true;
+            }
+        }
+        if (dockAppTv != null) {
+            String lbl = lastTasks.onDesktop ? "Desktop" : resolveLabel(lastTasks.topPkg);
+            if (!lbl.equals(dockAppTv.getText().toString())) dockAppTv.setText(lbl);
+        }
+        if (barIconsGroup == null) return;
+
+        // Compare the actual displayed (catalog-resolved & width-capped) slots
+        int mode = PcConfig.getBarMode(this);
+        boolean dock = (mode == PcConfig.MODE_DOCK);
+        boolean single = (mode == PcConfig.MODE_SINGLE_BAR);
+        float scale = PcConfig.getTaskbarScale(this);
+        int iconS = Math.round(PcTheme.dp(this, 43) * scale);
+        int gap = PcTheme.dp(this, dock ? 10 : 12);
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int navWidth = PcTheme.dp(this, 108);
+        int reserved = PcTheme.dp(this, single ? 246 : (dock ? 60 : 24)) + navWidth;
+        int maxApps = Math.max(1, (dm.widthPixels - reserved + gap) / (iconS + gap) - 3);
+
+        List<AppCatalog.App> pinnedApps = loadTaskbarApps();
+        List<String> pinnedPkgs = new ArrayList<>();
+        for (AppCatalog.App a : pinnedApps) pinnedPkgs.add(a.pkg);
+        List<AppCatalog.App> extraApps = new ArrayList<>();
+        for (String pkg : TaskTracker.unpinnedRunningPkgs(lastTasks, pinnedPkgs)) {
+            AppCatalog.App found = findCatalogApp(pkg);
+            if (found != null) extraApps.add(found);
+        }
+        if (pinnedApps.size() > maxApps) pinnedApps = pinnedApps.subList(0, maxApps);
+        int remain = Math.max(0, maxApps - pinnedApps.size());
+        if (extraApps.size() > remain) extraApps = extraApps.subList(0, remain);
+
+        List<String> nextKey = new ArrayList<>();
+        for (AppCatalog.App a : pinnedApps) nextKey.add(a.pkg);
+        if (!extraApps.isEmpty()) {
+            nextKey.add("|");
+            for (AppCatalog.App a : extraApps) nextKey.add(a.pkg);
+        }
+        if ((dock && navChanged) || !nextKey.equals(renderedBarKey)) {
+            refreshTaskbarSlots();
+            return;
+        }
+        updateRunningDots();
+    }
+
+    private void refreshTaskbarSlots() {
+        if (barIconsGroup == null) return;
+        PcTheme theme = PcTheme.of(this);
+        DisplayMetrics dm = getResources().getDisplayMetrics();
+        int mode = PcConfig.getBarMode(this);
+        boolean dock = (mode == PcConfig.MODE_DOCK);
+        boolean single = (mode == PcConfig.MODE_SINGLE_BAR);
+        float scale = PcConfig.getTaskbarScale(this);
+        int iconS = Math.round(PcTheme.dp(this, 43) * scale);
+        int barH = Math.round(PcTheme.dp(this, 62) * scale);
+        int gap = PcTheme.dp(this, dock ? 10 : 12);
+
+        List<AppCatalog.App> pinnedApps = loadTaskbarApps();
+        List<String> pinnedPkgs = new ArrayList<>();
+        for (AppCatalog.App a : pinnedApps) pinnedPkgs.add(a.pkg);
+        List<String> unpinnedRunning = TaskTracker.unpinnedRunningPkgs(lastTasks, pinnedPkgs);
+        List<AppCatalog.App> extraApps = new ArrayList<>();
+        for (String pkg : unpinnedRunning) {
+            AppCatalog.App found = findCatalogApp(pkg);
+            if (found != null) extraApps.add(found);
+        }
+
+        int navWidth = PcTheme.dp(this, 108);
+        int reserved = PcTheme.dp(this, single ? 246 : (dock ? 60 : 24)) + navWidth;
+        int maxApps = Math.max(1, (dm.widthPixels - reserved + gap) / (iconS + gap) - 3);
+        if (pinnedApps.size() > maxApps) pinnedApps = pinnedApps.subList(0, maxApps);
+        int remain = Math.max(0, maxApps - pinnedApps.size());
+        if (extraApps.size() > remain) extraApps = extraApps.subList(0, remain);
+
+        barIconsGroup.removeAllViews();
+        barDots.clear();
+        renderedBarKey.clear();
+
+        final List<AppCatalog.App> pinnedFinal = new ArrayList<>(pinnedApps);
+        for (int i = 0; i < pinnedFinal.size(); i++) {
+            final AppCatalog.App ai = pinnedFinal.get(i);
+            final int slotIdx = i;
+            View slot = buildTaskbarIconSlot(ai, true, slotIdx, pinnedFinal.size(), iconS, barH, theme);
+            barIconsGroup.addView(slot, barSlotLp(iconS, barH, gap));
+            renderedBarKey.add(ai.pkg);
+        }
+
+        if (!extraApps.isEmpty()) {
+            View div = new View(this);
+            div.setBackgroundColor(PcTheme.withAlpha(theme.ink, 0x33));
+            LinearLayout.LayoutParams dlp = new LinearLayout.LayoutParams(PcTheme.dp(this, 1), Math.round(barH * 0.48f));
+            dlp.leftMargin = gap;
+            dlp.gravity = Gravity.CENTER_VERTICAL;
+            barIconsGroup.addView(div, dlp);
+            renderedBarKey.add("|");
+
+            for (AppCatalog.App ai : extraApps) {
+                View slot = buildTaskbarIconSlot(ai, false, -1, 0, iconS, barH, theme);
+                barIconsGroup.addView(slot, barSlotLp(iconS, barH, gap));
+                renderedBarKey.add(ai.pkg);
+            }
+        }
+        updateRunningDots();
+
+        if (dock && bottomBarView != null && bottomBarView.getLayoutParams() instanceof WindowManager.LayoutParams) {
+            int totalSlots = 3 + pinnedFinal.size() + extraApps.size();
+            int navExtra = shouldShowBarNavButtons() ? navWidth : 0;
+            int divExtra = extraApps.isEmpty() ? 0 : (PcTheme.dp(this, 1) + gap);
+            int explicitDockW = Math.min(dm.widthPixels - PcTheme.dp(this, 24),
+                    navExtra + totalSlots * iconS + (totalSlots - 1) * gap + divExtra + PcTheme.dp(this, 32));
+            WindowManager.LayoutParams lp = (WindowManager.LayoutParams) bottomBarView.getLayoutParams();
+            if (lp.width != explicitDockW) {
+                lp.width = explicitDockW;
+                WindowManager owner = viewWms.get(bottomBarView);
+                if (owner != null) {
+                    try { owner.updateViewLayout(bottomBarView, lp); } catch (Throwable ignored) {}
+                }
+            }
+        }
+    }
+
+    private View buildTaskbarIconSlot(AppCatalog.App ai, boolean pinned, int idx, int pinnedCount,
+                                      int iconS, int barH, PcTheme theme) {
+        float scale = PcConfig.getTaskbarScale(this);
+        FrameLayout wrap = new FrameLayout(this);
+        wrap.setLayoutParams(new LinearLayout.LayoutParams(iconS, barH));
+        wrap.setContentDescription(ai.label);
+        wrap.setTooltipText(ai.label);
+
+        int drawS = Math.round(PcTheme.dp(this, 39) * scale);
+        ImageView iv = new ImageView(this);
+        iv.setImageDrawable(ai.newIcon(this));
+        FrameLayout.LayoutParams ilp = new FrameLayout.LayoutParams(drawS, drawS, Gravity.TOP | Gravity.CENTER_HORIZONTAL);
+        ilp.topMargin = Math.max(PcTheme.dp(this, 4), (barH - drawS - PcTheme.dp(this, 11)) / 2);
+        wrap.addView(iv, ilp);
+
+        // Running / focused indicator pill cleanly below the icon inside barH
+        View dot = new View(this);
+        FrameLayout.LayoutParams dlp = new FrameLayout.LayoutParams(
+                PcTheme.dp(this, 6), PcTheme.dp(this, 4), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL);
+        dlp.bottomMargin = PcTheme.dp(this, 4);
+        wrap.addView(dot, dlp);
+        barDots.put(ai.pkg, dot);
+
+        wrap.setOnClickListener(v -> handleTaskbarClick(ai));
+        wrap.setOnLongClickListener(v -> {
+            showTaskbarMenu(v, ai, pinned, idx, pinnedCount);
+            return true;
+        });
+        wrap.setOnGenericMotionListener((v, ev) -> {
+            if (ev.getActionMasked() == MotionEvent.ACTION_BUTTON_PRESS
+                    && ev.getActionButton() == MotionEvent.BUTTON_SECONDARY) {
+                showTaskbarMenu(v, ai, pinned, idx, pinnedCount);
+                return true;
+            }
+            return false;
+        });
+        if (pinned) {
+            wrap.setOnDragListener((v, ev) -> {
+                if (ev.getAction() == android.view.DragEvent.ACTION_DROP) {
+                    android.content.ClipData cd = ev.getClipData();
+                    if (cd != null && cd.getItemCount() > 0 && cd.getItemAt(0).getText() != null) {
+                        String draggedPkg = cd.getItemAt(0).getText().toString();
+                        if (!draggedPkg.equals(ai.pkg)) {
+                            PcConfig.movePinnedApp(this, draggedPkg, idx);
+                        }
+                    }
+                    v.setAlpha(1f);
+                    return true;
+                } else if (ev.getAction() == android.view.DragEvent.ACTION_DRAG_ENTERED) {
+                    v.setAlpha(0.6f);
+                } else if (ev.getAction() == android.view.DragEvent.ACTION_DRAG_EXITED
+                        || ev.getAction() == android.view.DragEvent.ACTION_DRAG_ENDED) {
+                    v.setAlpha(1f);
+                }
+                return true;
+            });
+            iv.setOnTouchListener(new View.OnTouchListener() {
+                float downX;
+                boolean started;
+                @Override public boolean onTouch(View v, MotionEvent ev) {
+                    if (ev.getButtonState() == MotionEvent.BUTTON_SECONDARY) return false;
+                    int a = ev.getActionMasked();
+                    if (a == MotionEvent.ACTION_DOWN) {
+                        downX = ev.getRawX();
+                        started = false;
+                    } else if (a == MotionEvent.ACTION_MOVE && !started && Math.abs(ev.getRawX() - downX) > PcTheme.dp(PcOverlayService.this, 16)) {
+                        started = true;
+                        android.content.ClipData clip = android.content.ClipData.newPlainText("a18pc_pin", ai.pkg);
+                        wrap.startDragAndDrop(clip, new View.DragShadowBuilder(iv), ai.pkg, 0);
+                        return true;
+                    }
+                    return false;
+                }
+            });
+        }
+        return wrap;
+    }
+
+    private void updateRunningDots() {
+        PcTheme theme = PcTheme.of(this);
+        for (java.util.Map.Entry<String, View> e : barDots.entrySet()) {
+            View dot = e.getValue();
+            TaskTracker.Entry te = lastTasks.byPkg.get(e.getKey());
+            if (te == null) {
+                dot.setVisibility(View.INVISIBLE);
+            } else {
+                dot.setVisibility(View.VISIBLE);
+                int wDp = te.focused ? 20 : 6;
+                int c = te.focused ? theme.accent : PcTheme.withAlpha(theme.ink, 0xE6);
+                FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) dot.getLayoutParams();
+                int targetW = PcTheme.dp(this, wDp);
+                if (lp.width != targetW) {
+                    lp.width = targetW;
+                    dot.setLayoutParams(lp);
+                }
+                dot.setBackground(PcTheme.roundedRect(c, PcTheme.dp(this, 2)));
+            }
+        }
+    }
+
+    private void handleTaskbarClick(AppCatalog.App ai) {
+        closePopups();
+        TaskTracker.Entry te = lastTasks.byPkg.get(ai.pkg);
+        if (te != null) {
+            if (te.focused) {
+                performAction("home");
+            } else if (!TaskTracker.restoreTask(this, te.taskId)) {
+                launchApp(this, ai.intent);
+            }
+            return;
+        }
+        launchApp(this, ai.intent);
+    }
+
+    private void showTaskbarMenu(View anchor, AppCatalog.App ai, boolean pinned, int idx, int pinnedCount) {
+        PopupMenu pm = new PopupMenu(this, anchor);
+        TaskTracker.Entry te = lastTasks.byPkg.get(ai.pkg);
+        if (te != null) {
+            pm.getMenu().add(0, 1, 0, te.focused ? "Minimize" : "Restore window");
+        } else {
+            pm.getMenu().add(0, 1, 0, "Open");
+        }
+        if (pinned) {
+            if (idx > 0) pm.getMenu().add(0, 2, 1, "Move left");
+            if (idx < pinnedCount - 1) pm.getMenu().add(0, 3, 2, "Move right");
+            pm.getMenu().add(0, 4, 3, "Unpin from taskbar");
+        } else {
+            pm.getMenu().add(0, 4, 3, "Pin to taskbar");
+        }
+        pm.getMenu().add(0, 5, 4, "Add shortcut to desktop");
+        pm.getMenu().add(0, 6, 5, "App info");
+        pm.setOnMenuItemClickListener(item -> {
+            switch (item.getItemId()) {
+                case 1: handleTaskbarClick(ai); break;
+                case 2: PcConfig.movePinnedApp(this, ai.pkg, idx - 1); break;
+                case 3: PcConfig.movePinnedApp(this, ai.pkg, idx + 1); break;
+                case 4: PcConfig.togglePinnedApp(this, ai.pkg); break;
+                case 5:
+                    boolean added = PcConfig.addDesktopShortcut(this, ai.pkg);
+                    Toast.makeText(this, added ? "Added to desktop" : "Already on desktop", Toast.LENGTH_SHORT).show();
+                    break;
+                case 6: launchApp(this, TaskTracker.appInfoIntent(ai.pkg)); break;
+            }
+            return true;
+        });
+        pm.show();
+    }
+
+    private AppCatalog.App findCatalogApp(String pkg) {
+        for (AppCatalog.App app : catalog.apps) {
+            if (pkg.equals(app.pkg)) return app;
+        }
+        return null;
+    }
+
+    private String resolveLabel(String pkg) {
+        if (pkg == null || pkg.isEmpty()) return "Desktop";
+        AppCatalog.App a = findCatalogApp(pkg);
+        if (a != null) return a.label;
+        try {
+            PackageManager pm = getPackageManager();
+            CharSequence l = pm.getApplicationLabel(pm.getApplicationInfo(pkg, 0));
+            if (l != null && l.length() > 0) return l.toString();
+        } catch (Throwable ignored) {}
+        return PcAccessibilityService.activeAppLabel();
     }
 
     private void buildDockRevealHotspot(PcTheme theme) {
@@ -422,11 +892,20 @@ public final class PcOverlayService extends Service {
         pill.setBackground(PcTheme.roundedRect(0xCCFFFFFF, PcTheme.dp(this, 2)));
         edge.addView(pill, new FrameLayout.LayoutParams(
                 PcTheme.dp(this, 104), PcTheme.dp(this, 4), Gravity.BOTTOM | Gravity.CENTER_HORIZONTAL));
+        edge.setOnHoverListener((view, event) -> {
+            if (event.getActionMasked() == MotionEvent.ACTION_HOVER_ENTER) view.performClick();
+            return false;
+        });
         edge.setOnClickListener(v -> {
             dockTemporarilyShown = true;
             rebuildBars();
-            handler.postDelayed(() -> {
-                if (startView == null && controlCenterView == null && notifView == null && searchView == null) {
+            handler.postDelayed(new Runnable() {
+                @Override public void run() {
+                    if (!dockTemporarilyShown) return;
+                    if (startView != null || controlCenterView != null || notifView != null || searchView != null) {
+                        handler.postDelayed(this, 6000L);
+                        return;
+                    }
                     dockTemporarilyShown = false;
                     rebuildBars();
                 }
@@ -447,12 +926,24 @@ public final class PcOverlayService extends Service {
         int textC = selected ? theme.onAccent : fg;
         pill.setBackground(PcTheme.roundedRect(bg, PcTheme.dp(this, 40)));
 
+        pill.setContentDescription("Quick Settings");
+        pill.setMinimumWidth(PcTheme.dp(this, 48));
         ImageView wifi = new ImageView(this);
+        networkIcon = wifi;
+        networkTint = textC;
         wifi.setImageDrawable(new PcIconDrawable(PcIconDrawable.WIFI, textC));
         pill.addView(wifi, new LinearLayout.LayoutParams(PcTheme.dp(this, 17), PcTheme.dp(this, 17)));
 
+        ImageView vol = new ImageView(this);
+        volumeIcon = vol;
+        vol.setImageDrawable(new PcIconDrawable(PcIconDrawable.SPEAKER, textC));
+        LinearLayout.LayoutParams volLp = new LinearLayout.LayoutParams(PcTheme.dp(this, 15), PcTheme.dp(this, 15));
+        volLp.leftMargin = PcTheme.dp(this, 6);
+        pill.addView(vol, volLp);
+
         // Crisp battery pill matching Golden Gate (.battery)
         LinearLayout batWrap = new LinearLayout(this);
+        batteryPill = batWrap;
         batWrap.setOrientation(LinearLayout.HORIZONTAL);
         batWrap.setGravity(Gravity.CENTER_VERTICAL);
         batTv = new TextView(this);
@@ -490,6 +981,7 @@ public final class PcOverlayService extends Service {
                 PcTheme.dp(this, 6), PcTheme.dp(this, 6), Gravity.TOP | Gravity.END);
         dlp.setMargins(0, PcTheme.dp(this, 4), PcTheme.dp(this, 6), 0);
         f.addView(bellDot, dlp);
+        f.setContentDescription("Notifications");
         f.setOnClickListener(v -> toggleNotifications());
         f.setLayoutParams(new LinearLayout.LayoutParams(PcTheme.dp(this, wDp), PcTheme.dp(this, hDp)));
         return f;
@@ -511,11 +1003,35 @@ public final class PcOverlayService extends Service {
         if (timeTv != null) timeTv.setText(new SimpleDateFormat("h:mm", Locale.getDefault()).format(now));
         if (dateTv != null) dateTv.setText(new SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(now));
         if (batTv != null) {
-            try {
-                BatteryManager bm = (BatteryManager) getSystemService(Context.BATTERY_SERVICE);
-                int pct = bm != null ? bm.getIntProperty(BatteryManager.BATTERY_PROPERTY_CAPACITY) : 86;
-                batTv.setText((pct > 0 ? pct : 86) + "");
-            } catch (Throwable ignored) { batTv.setText("86"); }
+            Intent battery = registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            int level = battery == null ? -1 : battery.getIntExtra(BatteryManager.EXTRA_LEVEL, -1);
+            int scale = battery == null ? -1 : battery.getIntExtra(BatteryManager.EXTRA_SCALE, -1);
+            boolean present = level >= 0 && scale > 0 && battery.getBooleanExtra(BatteryManager.EXTRA_PRESENT, false);
+            batteryPill.setVisibility(present ? View.VISIBLE : View.GONE);
+            if (present) batTv.setText(Integer.toString(Math.round(level * 100f / scale)));
+            String connection = SystemState.connection(this);
+            int netGlyph = "Ethernet".equals(connection) ? PcIconDrawable.ETHERNET
+                    : ("Offline".equals(connection) ? PcIconDrawable.WIFI_OFF : PcIconDrawable.WIFI);
+            networkIcon.setImageDrawable(new PcIconDrawable(netGlyph, networkTint));
+            networkIcon.setAlpha("Offline".equals(connection) ? 0.55f : 1f);
+            int volPct = -1;
+            if (volumeIcon != null) {
+                try {
+                    android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+                    if (am != null) {
+                        int cur = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC);
+                        int max = Math.max(1, am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC));
+                        volPct = Math.round(cur * 100f / max);
+                        volumeIcon.setImageDrawable(new PcIconDrawable(cur > 0 ? PcIconDrawable.SPEAKER : PcIconDrawable.SPEAKER_OFF, networkTint));
+                        volumeIcon.setAlpha(cur > 0 ? 1f : 0.6f);
+                    }
+                } catch (Throwable ignored) {}
+            }
+            String tip = connection
+                    + (volPct >= 0 ? " · Vol " + volPct + "%" : "")
+                    + (present ? " · " + batTv.getText() + "%" : "")
+                    + " · Quick Settings";
+            statusPill.setTooltipText(tip);
         }
         if (bellDot != null) {
             bellDot.setVisibility(PcNotificationListenerService.getActive().isEmpty() ? View.GONE : View.VISIBLE);
@@ -530,7 +1046,7 @@ public final class PcOverlayService extends Service {
         int mode = PcConfig.getBarMode(this);
         int above = PcTheme.dp(this, mode == PcConfig.MODE_DOCK ? 85 : 74);
 
-        StartMenuView sm = new StartMenuView(this, new StartMenuView.Host() {
+        StartMenuView sm = new StartMenuView(this, catalog, new StartMenuView.Host() {
             @Override public void closePopups() { PcOverlayService.this.closePopups(); }
             @Override public void openControlCenter() { toggleControlCenter(); }
             @Override public void requestPowerAction(String action) { performAction(action); }
@@ -561,18 +1077,17 @@ public final class PcOverlayService extends Service {
         ensureScrim();
         int mode = PcConfig.getBarMode(this);
         DisplayMetrics dm = getResources().getDisplayMetrics();
-        int w = Math.min(PcTheme.dp(this, 346), dm.widthPixels - PcTheme.dp(this, 24));
+        int w = Math.min(PcTheme.dp(this, 376), dm.widthPixels - PcTheme.dp(this, 24));
         int grav = mode == PcConfig.MODE_SINGLE_BAR ? (Gravity.BOTTOM | Gravity.END) : (Gravity.TOP | Gravity.END);
-        int yOff = mode == PcConfig.MODE_SINGLE_BAR ? PcTheme.dp(this, 74) : PcTheme.dp(this, 39);
+        int yOff = mode == PcConfig.MODE_SINGLE_BAR ? PcTheme.dp(this, 72) : PcTheme.dp(this, 40);
 
         ControlCenterView cc = new ControlCenterView(this, new ControlCenterView.Host() {
             @Override public void closePopups() { PcOverlayService.this.closePopups(); }
-            @Override public void refreshAll() { rebuildBars(); }
             @Override public void requestPowerAction(String action) { performAction(action); }
         });
         controlCenterView = cc;
         addViewSafe(controlCenterView, overlayParams(w, WindowManager.LayoutParams.WRAP_CONTENT,
-                grav, PcTheme.dp(this, 15), yOff, true));
+                grav, PcTheme.dp(this, 16), yOff, true));
     }
 
     private void toggleNotifications() {
@@ -597,7 +1112,7 @@ public final class PcOverlayService extends Service {
         ensureScrim();
         DisplayMetrics dm = getResources().getDisplayMetrics();
         int w = Math.min(PcTheme.dp(this, 625), Math.round(dm.widthPixels * 0.94f));
-        UniversalSearchView us = new UniversalSearchView(this, this::closePopups);
+        UniversalSearchView us = new UniversalSearchView(this, catalog, this::closePopups);
         searchView = us;
         addViewSafe(searchView, overlayParams(w, WindowManager.LayoutParams.WRAP_CONTENT,
                 Gravity.TOP | Gravity.CENTER_HORIZONTAL, 0, Math.max(PcTheme.dp(this, 36), Math.round(dm.heightPixels * 0.14f)), true));
@@ -650,7 +1165,8 @@ public final class PcOverlayService extends Service {
     private void showFileMenu(View anchor) {
         PopupMenu pm = new PopupMenu(this, anchor);
         pm.getMenu().add(0, 1, 0, "Open Files");
-        pm.getMenu().add(0, 2, 1, "Open notes");
+        if (getPackageManager().getLaunchIntentForPackage("com.google.android.keep") != null)
+            pm.getMenu().add(0, 2, 1, "Open notes");
         pm.setOnMenuItemClickListener(it -> {
             if (it.getItemId() == 1) launchPkg("com.google.android.documentsui", "com.android.documentsui");
             else launchPkg("com.google.android.keep", "");
@@ -701,6 +1217,7 @@ public final class PcOverlayService extends Service {
 
     private void openSettingsPage(String page) {
         closePopups();
+        if ("main".equals(page)) { launchApp(this, new Intent(Settings.ACTION_SETTINGS)); return; }
         Intent i = new Intent(this, DesktopSettingsActivity.class);
         i.putExtra("page", page);
         launchFreeform(this, i);
@@ -709,7 +1226,7 @@ public final class PcOverlayService extends Service {
     private void ensureScrim() {
         if (scrimView != null) return;
         View s = new View(this);
-        s.setBackgroundColor(searchView != null ? 0x6B02091A : 0x01000000);
+        s.setBackgroundColor(Color.TRANSPARENT);
         s.setOnTouchListener((v, e) -> {
             if (e.getAction() == MotionEvent.ACTION_DOWN) {
                 closePopups();
@@ -717,11 +1234,14 @@ public final class PcOverlayService extends Service {
             }
             return false;
         });
-        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
-                WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
-                activeWindowType(),
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN,
-                PixelFormat.TRANSLUCENT);
+        // Dismiss outside taps without intercepting either bar or passing taps to apps.
+        int top = topBarView == null ? 0 : topBarView.getHeight();
+        int bottom = bottomBarView == null ? 0 : bottomBarView.getHeight();
+        if (PcConfig.getBarMode(this) == PcConfig.MODE_DOCK) bottom += PcTheme.dp(this, 11);
+        int height = getResources().getDisplayMetrics().heightPixels - top - bottom;
+        WindowManager.LayoutParams lp = overlayParams(WindowManager.LayoutParams.MATCH_PARENT,
+                Math.max(1, height), Gravity.TOP, 0, top, false);
+        lp.flags &= ~WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED;
         scrimView = s;
         addViewSafe(scrimView, lp);
     }
@@ -754,22 +1274,35 @@ public final class PcOverlayService extends Service {
     private void addViewSafe(View v, WindowManager.LayoutParams lp) {
         WindowManager target = activeWm();
         if (target == null || v == null) return;
+        if ((lp.flags & WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE) == 0) {
+            v.setFocusableInTouchMode(true);
+            v.setOnKeyListener((view, key, event) -> {
+                if (key != android.view.KeyEvent.KEYCODE_ESCAPE && key != android.view.KeyEvent.KEYCODE_BACK) return false;
+                if (event.getAction() == android.view.KeyEvent.ACTION_UP) closePopups();
+                return true;
+            });
+        }
         try {
             target.addView(v, lp);
             viewWms.put(v, target);
         } catch (Throwable t) {
+            android.util.Log.w("PcShell", "Overlay attach failed", t);
             if (target != wm && wm != null) {
                 try {
                     lp.type = WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY;
                     wm.addView(v, lp);
                     viewWms.put(v, wm);
-                } catch (Throwable ignored) {}
+                } catch (RuntimeException e) { android.util.Log.e("PcShell", "Fallback overlay failed", e); }
             }
         }
     }
 
     private void removeViewSafe(View v) {
         if (v == null) return;
+        if (v.getParent() instanceof FrameLayout) {
+            ((FrameLayout) v.getParent()).removeView(v);
+            return;
+        }
         WindowManager owner = viewWms.remove(v);
         if (owner == null) owner = wm;
         if (owner != null) {
@@ -780,7 +1313,8 @@ public final class PcOverlayService extends Service {
     private WindowManager.LayoutParams overlayParams(int w, int h, int grav, int x, int y, boolean focusable) {
         int flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                 | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
-                | WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED;
+                | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL;
+        if (!PcConfig.isSoftpipe()) flags |= WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED;
         if (!focusable) flags |= WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE;
         WindowManager.LayoutParams lp = new WindowManager.LayoutParams(
                 w, h, activeWindowType(), flags, PixelFormat.TRANSLUCENT);
@@ -792,7 +1326,7 @@ public final class PcOverlayService extends Service {
 
     private void performAction(String action) {
         switch (action) {
-            case "back": PcAccessibilityService.perform(AccessibilityService.GLOBAL_ACTION_BACK); break;
+            case "back": globalAction(AccessibilityService.GLOBAL_ACTION_BACK); break;
             case "home":
                 if (!PcAccessibilityService.perform(AccessibilityService.GLOBAL_ACTION_HOME)) {
                     Intent i = new Intent(Intent.ACTION_MAIN);
@@ -801,18 +1335,17 @@ public final class PcOverlayService extends Service {
                     startActivity(i);
                 }
                 break;
-            case "recents": PcAccessibilityService.perform(AccessibilityService.GLOBAL_ACTION_RECENTS); break;
-            case "lock": PcAccessibilityService.perform(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN); break;
-            case "screenshot": PcAccessibilityService.perform(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT); break;
-            case "restart":
-                try {
-                    PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
-                    if (pm != null) pm.reboot(null);
-                } catch (SecurityException se) {
-                    PcAccessibilityService.perform(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG);
-                }
-                break;
-            case "power": PcAccessibilityService.perform(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG); break;
+            case "recents": globalAction(AccessibilityService.GLOBAL_ACTION_RECENTS); break;
+            case "lock": globalAction(AccessibilityService.GLOBAL_ACTION_LOCK_SCREEN); break;
+            case "screenshot": handler.postDelayed(() -> globalAction(AccessibilityService.GLOBAL_ACTION_TAKE_SCREENSHOT), 250); break;
+            case "power": globalAction(AccessibilityService.GLOBAL_ACTION_POWER_DIALOG); break;
+        }
+    }
+
+    private void globalAction(int action) {
+        if (!PcAccessibilityService.perform(action)) {
+            Toast.makeText(this, "Action unavailable. Check Desktop accessibility access.", Toast.LENGTH_SHORT).show();
+            if (!PcAccessibilityService.isConnected()) SystemState.settings(this, Settings.ACTION_ACCESSIBILITY_SETTINGS);
         }
     }
 
@@ -822,42 +1355,21 @@ public final class PcOverlayService extends Service {
             PackageManager pm = getPackageManager();
             Intent i = pm.getLaunchIntentForPackage(p1);
             if (i == null && !p2.isEmpty()) i = pm.getLaunchIntentForPackage(p2);
-            if (i != null) launchFreeform(this, i);
-        } catch (Throwable ignored) {}
+            if (i != null) { launchApp(this, i); return; }
+        } catch (RuntimeException e) { android.util.Log.w("PcShell", "Cannot resolve " + p1, e); }
+        Toast.makeText(this, "App unavailable", Toast.LENGTH_SHORT).show();
     }
 
-    private List<AppIcon> loadTaskbarApps() {
-        List<AppIcon> out = new ArrayList<>();
-        PackageManager pm = getPackageManager();
+    private List<AppCatalog.App> loadTaskbarApps() {
+        List<AppCatalog.App> out = new ArrayList<>();
         List<String> pkgs = PcConfig.getPinnedApps(this);
-        if (pkgs.isEmpty()) {
-            String[] defaults = {
-                    "com.google.android.apps.bard",
-                    "com.google.android.documentsui",
-                    "com.android.chrome",
-                    "com.google.android.gm",
-                    "com.google.android.apps.photos",
-                    "com.google.android.youtube",
-                    "com.google.android.apps.messaging",
-                    "com.android.vending",
-                    "com.google.android.deskclock",
-                    "com.android.settings"
-            };
-            for (String p : defaults) pkgs.add(p);
-        }
         for (String pkg : pkgs) {
-            if (out.size() >= 10) break;
-            try {
-                if (pm.getLaunchIntentForPackage(pkg) == null) continue;
-                out.add(new AppIcon(pkg, pm.getApplicationIcon(pkg)));
-            } catch (Throwable ignored) {}
-        }
-        if (out.isEmpty()) {
-            Intent main = new Intent(Intent.ACTION_MAIN);
-            main.addCategory(Intent.CATEGORY_LAUNCHER);
-            for (ResolveInfo ri : pm.queryIntentActivities(main, 0)) {
-                if (out.size() >= 8) break;
-                if (ri.activityInfo != null) out.add(new AppIcon(ri.activityInfo.packageName, ri.loadIcon(pm)));
+            if (out.size() >= 12) break;
+            for (AppCatalog.App app : catalog.apps) {
+                if (pkg.equals(app.pkg)) {
+                    out.add(app);
+                    break;
+                }
             }
         }
         return out;
@@ -866,25 +1378,31 @@ public final class PcOverlayService extends Service {
     private static int sCascadeIdx = 0;
 
     public static void launchFreeform(Context ctx, Intent intent) {
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        launchApp(ctx, intent);
+    }
+
+    private static ActivityOptions launchOptions(Context ctx) {
+        ActivityOptions options = PcConfig.isSoftpipe()
+                ? ActivityOptions.makeCustomAnimation(ctx, 0, 0)
+                : ActivityOptions.makeBasic();
+        if (!ctx.getPackageManager().hasSystemFeature(PackageManager.FEATURE_FREEFORM_WINDOW_MANAGEMENT)) return options;
+        DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
+        int usableHeight = dm.heightPixels - PcTheme.dp(ctx, 130);
+        int usableWidth = dm.widthPixels - PcTheme.dp(ctx, 48);
+        if (usableHeight < PcTheme.dp(ctx, 360) || usableWidth < PcTheme.dp(ctx, 560)) return options;
+        int w = Math.min(usableWidth, Math.max(PcTheme.dp(ctx, 560), Math.round(dm.widthPixels * .68f)));
+        int h = Math.min(usableHeight, Math.max(PcTheme.dp(ctx, 420), Math.round(dm.heightPixels * .72f)));
+        int step = PcTheme.dp(ctx, 24) * (sCascadeIdx++ % 4);
+        int x = Math.min(usableWidth - w, (usableWidth - w) / 3 + step) + PcTheme.dp(ctx, 24);
+        int y = Math.min(usableHeight - h, (usableHeight - h) / 3 + step) + PcTheme.dp(ctx, 42);
+        options.setLaunchBounds(new Rect(x, y, x + w, y + h));
+        // The PC system image supports freeform but ignores bounds alone for some apps.
         try {
-            DisplayMetrics dm = ctx.getResources().getDisplayMetrics();
-            int winW = Math.min(dm.widthPixels - PcTheme.dp(ctx, 120),
-                    Math.max(PcTheme.dp(ctx, 560), Math.round(dm.widthPixels * 0.68f)));
-            int winH = Math.min(dm.heightPixels - PcTheme.dp(ctx, 130),
-                    Math.max(PcTheme.dp(ctx, 420), Math.round(dm.heightPixels * 0.72f)));
-            int step = PcTheme.dp(ctx, 28) * (sCascadeIdx++ % 4);
-            int left = Math.max(PcTheme.dp(ctx, 24), (dm.widthPixels - winW) / 2 - PcTheme.dp(ctx, 24) + step);
-            int top = Math.max(PcTheme.dp(ctx, 44), (dm.heightPixels - winH) / 2 - PcTheme.dp(ctx, 16) + step);
-            ActivityOptions opts = ActivityOptions.makeBasic();
-            opts.setLaunchBounds(new Rect(left, top, left + winW, top + winH));
-            try {
-                opts.getClass().getMethod("setLaunchWindowingMode", int.class).invoke(opts, 5);
-            } catch (Throwable ignored) {}
-            ctx.startActivity(intent, opts.toBundle());
-        } catch (Throwable t) {
-            ctx.startActivity(intent);
+            ActivityOptions.class.getMethod("setLaunchWindowingMode", int.class).invoke(options, 5);
+        } catch (ReflectiveOperationException | SecurityException unavailable) {
+            android.util.Log.d("PcShell", "Using public launch bounds");
         }
+        return options;
     }
 
     private TextView trayText(float sp, int weight, int color) {
@@ -901,9 +1419,32 @@ public final class PcOverlayService extends Service {
         return lp;
     }
 
-    private static final class AppIcon {
-        final String pkg;
-        final Drawable icon;
-        AppIcon(String pkg, Drawable icon) { this.pkg = pkg; this.icon = icon; }
+    private LinearLayout.LayoutParams barSlotLp(int w, int h, int leftMargin) {
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(w, h);
+        lp.leftMargin = leftMargin;
+        return lp;
+    }
+
+    static void launchApp(Context ctx, Intent intent) {
+        Intent target = new Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        boolean launcher = Intent.ACTION_MAIN.equals(target.getAction()) && target.hasCategory(Intent.CATEGORY_LAUNCHER);
+        if (launcher) target.addFlags(Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
+        try {
+            ActivityOptions options = launchOptions(ctx);
+            if (launcher && target.getComponent() != null) {
+                ctx.getSystemService(android.content.pm.LauncherApps.class).startMainActivity(
+                        target.getComponent(), android.os.Process.myUserHandle(), null, options.toBundle());
+            } else {
+                ctx.startActivity(target, options.toBundle());
+            }
+        } catch (RuntimeException error) {
+            android.util.Log.w("PcShell", "Retrying launch with Android defaults: " + target.getComponent(), error);
+            try {
+                ctx.startActivity(target);
+            } catch (RuntimeException failure) {
+                android.util.Log.e("PcShell", "Launch failed: " + target.getComponent(), failure);
+                Toast.makeText(ctx, "Can't open this app or setting on this device", Toast.LENGTH_SHORT).show();
+            }
+        }
     }
 }

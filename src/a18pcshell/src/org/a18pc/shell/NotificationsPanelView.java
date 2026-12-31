@@ -85,40 +85,19 @@ public final class NotificationsPanelView extends LinearLayout {
         Context ctx = getContext();
         listBox.removeAllViews();
         List<StatusBarNotification> items = PcNotificationListenerService.getActive();
+        clearBtn.setVisibility(items.stream().anyMatch(StatusBarNotification::isClearable) ? VISIBLE : GONE);
         if (items.isEmpty()) {
-            LinearLayout card = new LinearLayout(ctx);
-            card.setOrientation(HORIZONTAL);
-            card.setGravity(Gravity.CENTER_VERTICAL);
-            int cp = PcTheme.dp(ctx, 14);
-            card.setPadding(cp, cp, cp, cp);
-            card.setBackground(PcTheme.roundedRect(theme.low, PcTheme.dp(ctx, 19)));
-            ImageView iv = new ImageView(ctx);
-            iv.setImageDrawable(new PcIconDrawable(PcIconDrawable.WALLPAPER, theme.accent));
-            card.addView(iv, new LayoutParams(PcTheme.dp(ctx, 22), PcTheme.dp(ctx, 22)));
-            LinearLayout col = new LinearLayout(ctx);
-            col.setOrientation(VERTICAL);
-            TextView t = new TextView(ctx);
-            t.setText("Wallpaper & style");
-            t.setTextSize(14);
-            t.setTypeface(PcTheme.font(ctx, 500));
-            t.setTextColor(theme.ink);
-            TextView s = new TextView(ctx);
-            s.setText("Personalize your desktop");
-            s.setTextSize(12);
-            s.setTypeface(PcTheme.font(ctx, 400));
-            s.setTextColor(theme.dim);
-            col.addView(t);
-            col.addView(s);
-            LayoutParams clp = new LayoutParams(0, LayoutParams.WRAP_CONTENT, 1f);
-            clp.leftMargin = PcTheme.dp(ctx, 12);
-            card.addView(col, clp);
-            card.setOnClickListener(v -> {
+            boolean connected = PcNotificationListenerService.isConnected();
+            TextView status = new TextView(ctx);
+            status.setText(connected ? "No notifications" : "Allow notification access");
+            status.setTextColor(connected ? theme.dim : theme.accent);
+            status.setGravity(Gravity.CENTER);
+            status.setPadding(0, PcTheme.dp(ctx, 24), 0, PcTheme.dp(ctx, 24));
+            if (!connected) status.setOnClickListener(v -> {
                 onClose.run();
-                android.content.Intent i = new android.content.Intent(ctx, DesktopSettingsActivity.class);
-                i.putExtra("page", "wallpaper");
-                PcOverlayService.launchFreeform(ctx, i);
+                SystemState.settings(ctx, android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS);
             });
-            listBox.addView(card);
+            listBox.addView(status);
             return;
         }
 
@@ -192,7 +171,14 @@ public final class NotificationsPanelView extends LinearLayout {
                 onClose.run();
                 PendingIntent pi = sbn.getNotification().contentIntent;
                 if (pi != null) {
-                    try { pi.send(); } catch (Throwable ignored) {}
+                    try { pi.send(); return; } catch (PendingIntent.CanceledException ignored) { }
+                }
+                android.content.Intent app = pm.getLaunchIntentForPackage(sbn.getPackageName());
+                if (app != null) PcOverlayService.launchApp(ctx, app);
+                else {
+                    android.content.Intent settings = new android.content.Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS);
+                    settings.putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, sbn.getPackageName());
+                    PcOverlayService.launchApp(ctx, settings);
                 }
             });
             LayoutParams lp = new LayoutParams(LayoutParams.MATCH_PARENT, LayoutParams.WRAP_CONTENT);
